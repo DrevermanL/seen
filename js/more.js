@@ -3,7 +3,7 @@ import * as S from './store.js';
 import { icon, esc, dialog, toast } from './ui.js';
 import { MAP_THEMES } from './themes.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.1.1';
 let installEvent = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;

@@ -74,7 +74,7 @@ export function toast(msg, action) {
   if (action) el.querySelector('button').onclick = () => { el.classList.remove('show'); action.run(); };
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), action ? 4000 : 2200);
+  toastTimer = setTimeout(() => el.classList.remove('show'), action ? (action.ms || 4000) : 2200);
 }
 
 // ---- dialoog ----

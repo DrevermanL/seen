@@ -185,15 +185,18 @@ async function boot() {
 // Lokaal ontwikkelen (localhost) zonder cache, tenzij ?sw=1 om de offline-modus te testen.
 const devHost = ['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw=1');
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !devHost) {
+  // Nieuwe versie klaar: melding (10 s). Ook bij opstarten als er al een klaarstaat, zodat je hem niet mist.
+  const offerUpdate = w => toast('Nieuwe versie klaar', { label: 'Vernieuwen', ms: 10000, run: () => w.postMessage('skip') });
   navigator.serviceWorker.register('sw.js').then(reg => {
+    if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
       nw && nw.addEventListener('statechange', () => {
-        if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-          toast('Nieuwe versie klaar', { label: 'Vernieuwen', run: () => { nw.postMessage('skip'); } });
-        }
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(nw);
       });
     });
+    // Op Android blijft de app vaak op de achtergrond open: bij terugkomen even op updates kijken.
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   }).catch(e => console.warn('SW', e));
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
