@@ -67,6 +67,7 @@ print("landen:", len(countries), "VN-leden:", sum(c["u"] for c in countries))
 
 # ---------- regio's -> landcode ----------
 ISO2_OVERRIDE = {
+    "UA-43": "UA", "UA-40": "UA",  # Krim en Sebastopol: Oekraïne
     "FR-GF": "GF", "FR-MQ": "MQ", "FR-GP": "GP", "FR-RE": "RE", "FR-YT": "YT",
     "NL-BQ1": "BQ", "NL-BQ2": "BQ", "NL-BQ3": "BQ",
     "NO-21": "SJ", "NO-22": "SJ", "NO-X01~": "BV",
@@ -78,83 +79,44 @@ ADMIN_OVERRIDE = {
     "Baykonur Cosmodrome": "KZ", "Siachen Glacier": "IN",
 }
 
-# ---------- regio's samenvoegen ----------
-# Waar Natural Earth gemeenten, districten of departementen geeft (Slovenië 193, Frankrijk 101,
-# Italië 110...), voegen we ze samen tot de regio's die mensen kennen.
-# Per land: (veld met de bovenliggende regio, {ruwe naam: NL-naam}, {gebiedsnaam: ruwe regio} voor gaten/fouten)
-EN = " Economic Region"
-GROUPS = {
-    "FR": ("region", {"Corse": "Corsica", "Normandie": "Normandië", "Provence-Alpes-Côte-d'Azur": "Provence-Alpes-Côte d'Azur"}, {}),
-    "IT": ("region", {
-        "Piemonte": "Piëmont", "Lombardia": "Lombardije", "Trentino-Alto Adige": "Trentino-Zuid-Tirol", "Liguria": "Ligurië",
-        "Toscana": "Toscane", "Abruzzo": "Abruzzen", "Apulia": "Apulië", "Calabria": "Calabrië", "Campania": "Campanië",
-        "Sicily": "Sicilië", "Sardegna": "Sardinië", "Umbria": "Umbrië"}, {}),
-    "ES": ("region", {
-        "Foral de Navarra": "Navarra", "País Vasco": "Baskenland", "Cataluña": "Catalonië", "Andalucía": "Andalusië",
-        "Galicia": "Galicië", "Castilla y León": "Castilië en León", "Valenciana": "Valencia", "Asturias": "Asturië",
-        "Cantabria": "Cantabrië", "Canary Is.": "Canarische Eilanden", "Islas Baleares": "Balearen",
-        "Castilla-La Mancha": "Castilië-La Mancha"}, {}),
-    "GB": ("region", {
-        "Northern Ireland": "Noord-Ierland", "West Wales and the Valleys": "Wales", "East Wales": "Wales",
-        "Eastern": "Schotland", "South Western": "Schotland", "Highlands and Islands": "Schotland", "North Eastern": "Schotland",
-        "North West": "Noordwest-Engeland", "North East": "Noordoost-Engeland", "South West": "Zuidwest-Engeland",
-        "South East": "Zuidoost-Engeland", "East": "Oost-Engeland", "Greater London": "Londen"}, {}),
-    "IE": ("region_sub", {}, {"Monaghan": "Monaghan"}),
-    "HU": ("region_sub", {"Budapest": "Boedapest", "Gyor-Moson-Sopron": "Győr-Moson-Sopron"},
-           {"Csongrád": "Csongrád", "Baranya": "Baranya", "Budapest": "Budapest"}),
-    "SI": ("region", {"Spodnjeposavska": "Posavska"}, {}),
-    "LV": ("region", {}, {}),
-    "MK": ("region", {
-        "Southwestern": "Zuidwestregio", "Southeastern": "Zuidoostregio", "Northeastern": "Noordoostregio",
-        "Eastern": "Oostregio", "Pelagonia": "Pelagonië", "Greater Skopje": "Skopje"},
-        {"Strumitsa": "Southeastern", "Gevgelija": "Southeastern", "Bosilovo": "Southeastern", "Jegunovce": "Polog",
-         "Tearce": "Polog", "Tetovo": "Polog", "Vrapcište": "Polog", "Staro Nagoričane": "Northeastern",
-         "Oslomej": "Southwestern", "Drugovo": "Southwestern", "Plasnica": "Southwestern", "Mogila": "Pelagonia",
-         "Rosoman": "Vardar", "Skopje": "Skopje", "Zrnovci": "Eastern"}),
-    "XK": ("region", {"Đakovica": "Gjakova", "Gnjilane": "Gjilan", "Uroševac": "Ferizaj", "Kosovska Mitrovica": "Mitrovica",
-                      "Pristina": "Pristina", "Peć": "Peja"}, {}),
-    "MT": ("region", {"Malta Xlokk": "Zuidoost-Malta", "Malta Majjistral": "Noordwest-Malta", "Gozo": "Gozo en Comino"}, {}),
-    "TH": ("region", {"Northeastern": "Isaan (noordoost)", "Eastern": "Oost-Thailand", "Southern": "Zuid-Thailand",
-                      "Northern": "Noord-Thailand", "Western": "West-Thailand", "Central": "Centraal-Thailand"}, {}),
-    "VN": ("region", {
-        "Tây Bắc": "Noordwest-Vietnam", "Đông Bắc": "Noordoost-Vietnam", "Đồng Bằng Sông Hồng": "Rode Rivierdelta",
-        "Bắc Trung Bộ": "Noord-Centraal", "Nam Trung Bộ": "Zuid-Centrale kust", "Tây Nguyên": "Centrale Hooglanden",
-        "Đông Nam Bộ": "Zuidoost-Vietnam", "đồng bằng sông Cửu Long": "Mekongdelta"},
-        {"Quàng Nam": "Nam Trung Bộ", "Hau Giang": "đồng bằng sông Cửu Long", "Can Tho": "đồng bằng sông Cửu Long",
-         "Đông Nam Bộ": "Đông Nam Bộ", "Đông Bắc": "Đông Bắc", "Đồng Bằng Sông Hồng": "Đồng Bằng Sông Hồng",
-         "Thái Nguyên": "Đông Bắc"}),
-    "PH": ("region", {}, {}),
-    "UG": ("region", {"Western": "West-Oeganda", "Central": "Centraal-Oeganda", "Eastern": "Oost-Oeganda",
-                      "Northern": "Noord-Oeganda"}, {}),
-    "AZ": ("region", {"Naxçıvan Autonomous Republic": "Nachitsjevan"}, {}),
-    "BF": ("region", {}, {}),
-    "TR": ("tr", {}, {}),
-}
-# Turkije: de 7 geografische regio's, op kentekennummer (ISO TR-01..81)
-TR_REGIONS = {
-    "Marmararegio": [10, 11, 16, 17, 22, 34, 39, 41, 54, 59, 77],
-    "Egeïsche regio": [3, 9, 20, 35, 43, 45, 48, 64],
-    "Middellandse Zeeregio": [1, 7, 15, 31, 32, 33, 46, 80],
-    "Centraal-Anatolië": [6, 18, 26, 38, 40, 42, 50, 51, 58, 66, 68, 70, 71],
-    "Zwarte Zeeregio": [5, 8, 14, 19, 28, 29, 37, 52, 53, 55, 57, 60, 61, 67, 69, 74, 78, 81],
-    "Oost-Anatolië": [4, 12, 13, 23, 24, 25, 30, 36, 44, 49, 62, 65, 75, 76],
-    "Zuidoost-Anatolië": [2, 21, 27, 47, 56, 63, 72, 73, 79],
-}
-TR_OF = {n: r for r, ns in TR_REGIONS.items() for n in ns}
-assert len(TR_OF) == 81
+# ---------- toeristische zones ----------
+# Zie tools/zones.py: per land een handvol zones zoals een reiziger ze ziet; andere landen geen.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from zones import ZONES
 
 
-def group_of(cc, p):
-    cfg = GROUPS.get(cc)
-    if not cfg:
+def unit_key(p):
+    return p["name"] or "#" + p["iso_3166_2"]
+
+
+ZONE_OF = {}   # cc -> (naam -> zone, regio -> zone)
+for zcc, zs in ZONES.items():
+    by_name, by_region = {}, {}
+    for zone, spec in zs.items():
+        for part in spec.split("|"):
+            target = by_region if part.startswith("R:") else by_name
+            key = part[2:] if part.startswith("R:") else part
+            if key in target and target[key] != zone:
+                raise SystemExit(f"{zcc}: {key!r} staat in twee zones")
+            target[key] = zone
+    ZONE_OF[zcc] = (by_name, by_region)
+zone_used = {cc: set() for cc in ZONES}
+zone_errors = []
+
+
+def zone_of(cc, p):
+    if cc not in ZONE_OF:
         return None
-    field, names, fix = cfg
-    if field == "tr":
-        return TR_OF[int(p["iso_3166_2"].split("-")[1])]
-    raw = fix.get(p["name"]) or p.get(field)
-    if not raw:
-        raise SystemExit(f"geen regio voor {cc} {p['name']!r}")
-    return names.get(raw) or raw.replace(EN, "")
+    by_name, by_region = ZONE_OF[cc]
+    k = unit_key(p)
+    if k in by_name:
+        zone_used[cc].add(k)
+        return by_name[k]
+    if p.get("region") in by_region:
+        zone_used[cc].add("R:" + p["region"])
+        return by_region[p["region"]]
+    zone_errors.append(f"{cc}: gebied {k!r} (regio {p.get('region')!r}) valt in geen enkele zone")
+    return "?"
 
 
 def slug(s):
@@ -172,17 +134,27 @@ for f in a1["features"]:
         dropped.append(p["admin"])
         continue
     name = p["name_nl"] or p["name"] or p["name_en"] or p["gn_name"] or p["woe_name"] or p["admin"]
-    f["properties"] = {"id": p["adm1_code"], "c": cc, "n": name}
-    g = group_of(cc, p)
-    if g:
-        f["properties"] = {"id": f"{cc}.{slug(g)}", "c": cc, "n": g}
+    z = zone_of(cc, p)
+    if z:
+        f["properties"] = {"id": f"{cc}.{slug(z)}", "c": cc, "n": z, "z": 1}
+    else:  # land zonder zones: één vorm, alleen voor de landenkaart
+        f["properties"] = {"id": f"{cc}._", "c": cc, "n": "", "z": 0}
     feats.append(f)
+if zone_errors:
+    raise SystemExit(" | ".join(zone_errors))
 print("regio's:", len(feats), "weggelaten:", sorted(set(dropped)))
 ids_per_country = {}
 for f in feats:
     ids_per_country.setdefault(f["properties"]["c"], set()).add(f["properties"]["id"])
-per_country = {cc: len(ids) for cc, ids in ids_per_country.items()}
-print("na samenvoegen:", {cc: per_country[cc] for cc in GROUPS})
+per_country = {cc: len(ids) for cc, ids in ids_per_country.items() if cc in ZONES}
+for zcc, zs in ZONES.items():
+    by_name, by_region = ZONE_OF[zcc]
+    unused = ({k for k in by_name} | {"R:" + k for k in by_region}) - zone_used[zcc]
+    if unused:
+        raise SystemExit(f"{zcc}: onbekende namen in zones.py: {sorted(unused)}")
+    if per_country.get(zcc) != len(zs):
+        raise SystemExit(f"{zcc}: {per_country.get(zcc)} zones gevonden, {len(zs)} verwacht")
+print("zones:", sum(per_country.values()), "in", len(per_country), "landen")
 for c in countries:
     c["r"] = per_country.get(c["id"], 0)
 missing = sorted(known - {f["properties"]["c"] for f in feats})
@@ -196,13 +168,15 @@ with open(slim, "w", encoding="utf8") as f:
 # Zelfde vereenvoudigde geometrie voor regio's en landen -> randen sluiten precies aan.
 cmd = [
     NODE, MAPSHAPER, "-i", slim, "name=regions",
-    "-dissolve", "id", "copy-fields=c,n",
+    "-dissolve", "id", "copy-fields=c,n,z",
     "-simplify", "4%", "weighted", "keep-shapes",
     "-clean",
-    "-o", os.path.join(OUT, "regions.topo.json"), "format=topojson", "quantization=100000",
     "-dissolve", "c", "+", "name=countries",
     "-rename-fields", "id=c", "target=countries",
     "-o", os.path.join(OUT, "world.topo.json"), "format=topojson", "quantization=100000", "target=countries",
+    "-filter", "z == 1", "target=regions",
+    "-filter-fields", "id,c,n", "target=regions",
+    "-o", os.path.join(OUT, "regions.topo.json"), "format=topojson", "quantization=100000", "target=regions",
 ]
 subprocess.run(cmd, check=True)
 
@@ -256,7 +230,7 @@ subprocess.run([NODE, MAPSHAPER, "-i", pts, "-join", slim, "fields=id,c", "-o", 
 with open(joined, encoding="utf8") as f:
     for r in json.load(f):
         c = cities[r["gid"]]
-        if r.get("id") and r.get("c") == c["c"]:
+        if r.get("id") and r.get("c") == c["c"] and not r["id"].endswith("._"):
             c["r"] = r["id"]
 print("steden met regio:", sum(1 for c in cities.values() if c["r"]))
 

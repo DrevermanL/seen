@@ -105,7 +105,7 @@ function startSearch() {
 function setLayer(l) {
   for (const b of $$('#layer-seg button')) b.classList.toggle('on', b.dataset.layer === l);
   map.setLayer(l);
-  const hint = { regions: "Tik op een regio om hem af te vinken", cities: 'Tik op een stad om hem af te vinken' }[l];
+  const hint = { regions: "Tik op een zone om hem af te vinken", cities: 'Tik op een stad om hem af te vinken' }[l];
   if (hint) toast(hint);
 }
 function setMode(m) {

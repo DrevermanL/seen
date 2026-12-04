@@ -6,7 +6,7 @@ Alles werkt offline en de gegevens blijven op de telefoon (localStorage). Er is 
 ## Functies
 - **Kaart**: platte kaart (Miller-projectie) en 3D-wereldbol, met lagen voor Landen, Regio's en Steden.
 - **Landpaneel**: bezocht, wil ik heen, thuisland, beoordeling, reizen, een regiokaartje met % verkend, steden, vliegvelden en notities.
-- **Regio's**: de eerste bestuurslaag uit Natural Earth. Waar die erg fijn is, voegt `tools/build_data.py` (`GROUPS`) de gebieden samen tot herkenbare regio's. Zo krijgt Frankrijk 13 regio's in plaats van 96 departementen, Italië 20 in plaats van 110 provincies en Slovenië 12 in plaats van 193 gemeenten. Hetzelfde geldt voor onder andere Spanje, het VK, Turkije en Noord-Macedonië.
+- **Zones**: toeristische zones per land, zoals een reiziger een land verdeelt (bijv. België: Kust & Brugge, Gent, Antwerpen & Limburg, Brussel & Brabant, Ardennen & Wallonië). Ze staan in `tools/zones.py` en zijn samengevoegd uit Natural Earth admin-1, zodat de randen precies passen. Kleine of overal vergelijkbare landen (Luxemburg, Zwitserland, Slovenië...) hebben geen zones: daar vink je het hele land af en zie je aan je steden waar je was.
 - **Paspoort**: tellers, percentage van de wereld, werelddelen en 30 stempels (prestaties).
 - **Reizen**: tijdlijn met geplande en afgelopen reizen (datum, duur, vervoer en plaats), een wensenlijst en vliegvelden.
 - **Meer**: licht/donker thema, 7 kaartthema's, telling (VN of alle gebieden), back-up maken en terugzetten.

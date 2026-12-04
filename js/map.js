@@ -349,7 +349,11 @@ export class MapView {
   }
   fillFor(cc) {
     const C = this.C;
-    if (this.layer === 'regions') return isVisited(cc) ? C.visitedSoft : (isWish(cc) ? C.wish + '55' : C.land);
+    if (this.layer === 'regions') {
+      // landen zonder toeristische zones (Luxemburg, Zwitserland...) tellen als geheel: bezocht = helemaal gekleurd
+      if (isVisited(cc)) return D.byId.get(cc)?.r ? C.visitedSoft : C.region;
+      return isWish(cc) ? C.wish + '55' : C.land;
+    }
     if (isHome(cc)) return C.home;
     if (isVisited(cc)) return this.layer === 'cities' ? C.visitedSoft : C.visited;
     if (isWish(cc)) return C.wish;
