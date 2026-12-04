@@ -89,6 +89,12 @@ export function setRegions(ids, cc, on) {
   if (on && ids.length && !isVisited(cc)) patchCountry(cc, { v: 1 });
   emit({ type: 'region', cc });
 }
+// Regio-indeling veranderd (bijv. Franse departementen -> regio's): onbekende id's opruimen.
+export function pruneRegions(valid) {
+  const gone = Object.keys(state.regions).filter(id => !valid.has(id));
+  for (const id of gone) delete state.regions[id];
+  if (gone.length) emit({ type: 'region' });
+}
 export const cityVisited = id => !!state.cities[id];
 // regionId: de regio waar de stad in ligt; die wordt dan ook afgevinkt (niet weer uitgevinkt)
 export function setCity(id, cc, on, regionId) {

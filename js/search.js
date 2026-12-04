@@ -95,7 +95,7 @@ function results(q) {
         const c = D.byId.get(f.properties.c);
         return `<li class="res-split"><button class="res-row" data-a="region" data-id="${esc(f.id)}"><span class="res-flag">${c.f}</span>
           <span class="res-text"><b>${esc(f.properties.n)}</b><small>Regio in ${esc(c.n)}</small></span></button>
-          <button class="res-check" data-a="region-toggle" data-id="${esc(f.id)}" aria-label="Geweest">${check(S.regionVisited(f.id))}</button></li>`;
+          <button class="res-check" data-a="region-toggle" data-id="${esc(f.id)}" aria-label="Bezocht">${check(S.regionVisited(f.id))}</button></li>`;
       }).join('')}</ul>`;
     }
   }
@@ -114,7 +114,7 @@ function results(q) {
         const reg = x.r && D.regions?.byId.get(x.r)?.properties.n;
         return `<li class="res-split"><button class="res-row" data-a="city" data-id="${x.id}"><span class="res-flag">${c.f}</span>
           <span class="res-text"><b>${esc(x.n)}</b><small>${x.cap ? 'Hoofdstad · ' : ''}${esc([reg, c.n].filter(Boolean).join(', '))}</small></span></button>
-          <button class="res-check" data-a="city-toggle" data-id="${x.id}" aria-label="Geweest">${check(S.cityVisited(x.id))}</button></li>`;
+          <button class="res-check" data-a="city-toggle" data-id="${x.id}" aria-label="Bezocht">${check(S.cityVisited(x.id))}</button></li>`;
       }).join('')}</ul>`;
     }
   }

@@ -133,10 +133,10 @@ function wishlist(wish, done) {
     <button class="wish-main" data-a="open" data-cc="${c.id}"><span class="tl-flag">${c.f}</span>
       <span class="tl-text"><b>${esc(c.n)}</b><small>${CONTINENT_NAME[c.c]}${c.cap ? ' · ' + esc(c.cap) : ''}</small></span></button>
     ${isDone ? `<span class="done-tag">${icon('check', 14)} gelukt</span>`
-      : `<button class="icon-btn accent" data-a="been" data-cc="${c.id}" aria-label="Geweest">${icon('check', 20)}</button>`}
+      : `<button class="icon-btn accent" data-a="been" data-cc="${c.id}" aria-label="Bezocht">${icon('check', 20)}</button>`}
     <button class="icon-btn" data-a="unwish" data-cc="${c.id}" aria-label="Verwijderen">${icon('x', 18)}</button></li>`;
   return `<ul class="wish-list">${wish.map(c => row(c, false)).join('')}</ul>
-    ${done.length ? `<h3 class="group">Al geweest <span class="muted">${done.length}</span></h3>
+    ${done.length ? `<h3 class="group">Al bezocht <span class="muted">${done.length}</span></h3>
     <ul class="wish-list done">${done.map(c => row(c, true)).join('')}</ul>` : ''}`;
 }
 

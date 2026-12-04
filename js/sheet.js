@@ -125,7 +125,7 @@ export class Sheet {
         <button class="icon-btn" data-a="close" aria-label="Sluiten">${icon('x', 20)}</button>
       </header>
       <div class="status-row">
-        <button class="status ${visited ? 'on' : ''}" data-a="visited">${icon('check', 18)}<span>${visited ? 'Geweest' : 'Stempel'}</span></button>
+        <button class="status ${visited ? 'on' : ''}" data-a="visited">${icon('check', 18)}<span>${visited ? 'Bezocht' : 'Stempel'}</span></button>
         <button class="status wish ${st.w ? 'on' : ''}" data-a="wish">${icon('heart', 18)}<span>Wil ik heen</span></button>
         <button class="status home ${st.h ? 'on' : ''}" data-a="home" aria-label="Thuisland">${icon('home', 18)}<span>Thuis</span></button>
       </div>

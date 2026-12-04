@@ -78,6 +78,91 @@ ADMIN_OVERRIDE = {
     "Baykonur Cosmodrome": "KZ", "Siachen Glacier": "IN",
 }
 
+# ---------- regio's samenvoegen ----------
+# Waar Natural Earth gemeenten, districten of departementen geeft (Slovenië 193, Frankrijk 101,
+# Italië 110...), voegen we ze samen tot de regio's die mensen kennen.
+# Per land: (veld met de bovenliggende regio, {ruwe naam: NL-naam}, {gebiedsnaam: ruwe regio} voor gaten/fouten)
+EN = " Economic Region"
+GROUPS = {
+    "FR": ("region", {"Corse": "Corsica", "Normandie": "Normandië", "Provence-Alpes-Côte-d'Azur": "Provence-Alpes-Côte d'Azur"}, {}),
+    "IT": ("region", {
+        "Piemonte": "Piëmont", "Lombardia": "Lombardije", "Trentino-Alto Adige": "Trentino-Zuid-Tirol", "Liguria": "Ligurië",
+        "Toscana": "Toscane", "Abruzzo": "Abruzzen", "Apulia": "Apulië", "Calabria": "Calabrië", "Campania": "Campanië",
+        "Sicily": "Sicilië", "Sardegna": "Sardinië", "Umbria": "Umbrië"}, {}),
+    "ES": ("region", {
+        "Foral de Navarra": "Navarra", "País Vasco": "Baskenland", "Cataluña": "Catalonië", "Andalucía": "Andalusië",
+        "Galicia": "Galicië", "Castilla y León": "Castilië en León", "Valenciana": "Valencia", "Asturias": "Asturië",
+        "Cantabria": "Cantabrië", "Canary Is.": "Canarische Eilanden", "Islas Baleares": "Balearen",
+        "Castilla-La Mancha": "Castilië-La Mancha"}, {}),
+    "GB": ("region", {
+        "Northern Ireland": "Noord-Ierland", "West Wales and the Valleys": "Wales", "East Wales": "Wales",
+        "Eastern": "Schotland", "South Western": "Schotland", "Highlands and Islands": "Schotland", "North Eastern": "Schotland",
+        "North West": "Noordwest-Engeland", "North East": "Noordoost-Engeland", "South West": "Zuidwest-Engeland",
+        "South East": "Zuidoost-Engeland", "East": "Oost-Engeland", "Greater London": "Londen"}, {}),
+    "IE": ("region_sub", {}, {"Monaghan": "Monaghan"}),
+    "HU": ("region_sub", {"Budapest": "Boedapest", "Gyor-Moson-Sopron": "Győr-Moson-Sopron"},
+           {"Csongrád": "Csongrád", "Baranya": "Baranya", "Budapest": "Budapest"}),
+    "SI": ("region", {"Spodnjeposavska": "Posavska"}, {}),
+    "LV": ("region", {}, {}),
+    "MK": ("region", {
+        "Southwestern": "Zuidwestregio", "Southeastern": "Zuidoostregio", "Northeastern": "Noordoostregio",
+        "Eastern": "Oostregio", "Pelagonia": "Pelagonië", "Greater Skopje": "Skopje"},
+        {"Strumitsa": "Southeastern", "Gevgelija": "Southeastern", "Bosilovo": "Southeastern", "Jegunovce": "Polog",
+         "Tearce": "Polog", "Tetovo": "Polog", "Vrapcište": "Polog", "Staro Nagoričane": "Northeastern",
+         "Oslomej": "Southwestern", "Drugovo": "Southwestern", "Plasnica": "Southwestern", "Mogila": "Pelagonia",
+         "Rosoman": "Vardar", "Skopje": "Skopje", "Zrnovci": "Eastern"}),
+    "XK": ("region", {"Đakovica": "Gjakova", "Gnjilane": "Gjilan", "Uroševac": "Ferizaj", "Kosovska Mitrovica": "Mitrovica",
+                      "Pristina": "Pristina", "Peć": "Peja"}, {}),
+    "MT": ("region", {"Malta Xlokk": "Zuidoost-Malta", "Malta Majjistral": "Noordwest-Malta", "Gozo": "Gozo en Comino"}, {}),
+    "TH": ("region", {"Northeastern": "Isaan (noordoost)", "Eastern": "Oost-Thailand", "Southern": "Zuid-Thailand",
+                      "Northern": "Noord-Thailand", "Western": "West-Thailand", "Central": "Centraal-Thailand"}, {}),
+    "VN": ("region", {
+        "Tây Bắc": "Noordwest-Vietnam", "Đông Bắc": "Noordoost-Vietnam", "Đồng Bằng Sông Hồng": "Rode Rivierdelta",
+        "Bắc Trung Bộ": "Noord-Centraal", "Nam Trung Bộ": "Zuid-Centrale kust", "Tây Nguyên": "Centrale Hooglanden",
+        "Đông Nam Bộ": "Zuidoost-Vietnam", "đồng bằng sông Cửu Long": "Mekongdelta"},
+        {"Quàng Nam": "Nam Trung Bộ", "Hau Giang": "đồng bằng sông Cửu Long", "Can Tho": "đồng bằng sông Cửu Long",
+         "Đông Nam Bộ": "Đông Nam Bộ", "Đông Bắc": "Đông Bắc", "Đồng Bằng Sông Hồng": "Đồng Bằng Sông Hồng",
+         "Thái Nguyên": "Đông Bắc"}),
+    "PH": ("region", {}, {}),
+    "UG": ("region", {"Western": "West-Oeganda", "Central": "Centraal-Oeganda", "Eastern": "Oost-Oeganda",
+                      "Northern": "Noord-Oeganda"}, {}),
+    "AZ": ("region", {"Naxçıvan Autonomous Republic": "Nachitsjevan"}, {}),
+    "BF": ("region", {}, {}),
+    "TR": ("tr", {}, {}),
+}
+# Turkije: de 7 geografische regio's, op kentekennummer (ISO TR-01..81)
+TR_REGIONS = {
+    "Marmararegio": [10, 11, 16, 17, 22, 34, 39, 41, 54, 59, 77],
+    "Egeïsche regio": [3, 9, 20, 35, 43, 45, 48, 64],
+    "Middellandse Zeeregio": [1, 7, 15, 31, 32, 33, 46, 80],
+    "Centraal-Anatolië": [6, 18, 26, 38, 40, 42, 50, 51, 58, 66, 68, 70, 71],
+    "Zwarte Zeeregio": [5, 8, 14, 19, 28, 29, 37, 52, 53, 55, 57, 60, 61, 67, 69, 74, 78, 81],
+    "Oost-Anatolië": [4, 12, 13, 23, 24, 25, 30, 36, 44, 49, 62, 65, 75, 76],
+    "Zuidoost-Anatolië": [2, 21, 27, 47, 56, 63, 72, 73, 79],
+}
+TR_OF = {n: r for r, ns in TR_REGIONS.items() for n in ns}
+assert len(TR_OF) == 81
+
+
+def group_of(cc, p):
+    cfg = GROUPS.get(cc)
+    if not cfg:
+        return None
+    field, names, fix = cfg
+    if field == "tr":
+        return TR_OF[int(p["iso_3166_2"].split("-")[1])]
+    raw = fix.get(p["name"]) or p.get(field)
+    if not raw:
+        raise SystemExit(f"geen regio voor {cc} {p['name']!r}")
+    return names.get(raw) or raw.replace(EN, "")
+
+
+def slug(s):
+    import unicodedata
+    s = unicodedata.normalize("NFKD", s.replace("đ", "d").replace("Đ", "D"))
+    return "".join(ch for ch in s if ch.isalnum()).lower()
+
+
 a1 = load("admin1_10m.geojson")
 feats, dropped = [], []
 for f in a1["features"]:
@@ -88,11 +173,16 @@ for f in a1["features"]:
         continue
     name = p["name_nl"] or p["name"] or p["name_en"] or p["gn_name"] or p["woe_name"] or p["admin"]
     f["properties"] = {"id": p["adm1_code"], "c": cc, "n": name}
+    g = group_of(cc, p)
+    if g:
+        f["properties"] = {"id": f"{cc}.{slug(g)}", "c": cc, "n": g}
     feats.append(f)
 print("regio's:", len(feats), "weggelaten:", sorted(set(dropped)))
-per_country = {}
+ids_per_country = {}
 for f in feats:
-    per_country[f["properties"]["c"]] = per_country.get(f["properties"]["c"], 0) + 1
+    ids_per_country.setdefault(f["properties"]["c"], set()).add(f["properties"]["id"])
+per_country = {cc: len(ids) for cc, ids in ids_per_country.items()}
+print("na samenvoegen:", {cc: per_country[cc] for cc in GROUPS})
 for c in countries:
     c["r"] = per_country.get(c["id"], 0)
 missing = sorted(known - {f["properties"]["c"] for f in feats})
@@ -106,6 +196,7 @@ with open(slim, "w", encoding="utf8") as f:
 # Zelfde vereenvoudigde geometrie voor regio's en landen -> randen sluiten precies aan.
 cmd = [
     NODE, MAPSHAPER, "-i", slim, "name=regions",
+    "-dissolve", "id", "copy-fields=c,n",
     "-simplify", "4%", "weighted", "keep-shapes",
     "-clean",
     "-o", os.path.join(OUT, "regions.topo.json"), "format=topojson", "quantization=100000",

@@ -176,7 +176,7 @@ async function boot() {
   updateCounter();
   $('#splash').classList.add('hide');
   setTimeout(() => $('#splash').remove(), 500);
-  if (Object.keys(S.state.regions).length) loadRegions().then(() => map.ensureRegions());
+  if (Object.keys(S.state.regions).length) loadRegions().then(r => { S.pruneRegions(r.byId); map.ensureRegions(); });
 
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }

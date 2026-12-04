@@ -1,6 +1,6 @@
 // Service worker: bewaart de hele app (ook alle kaartdata) op de telefoon, zodat hij offline werkt.
 // Verhoog VERSION bij elke wijziging, dan krijgt de telefoon de nieuwe versie.
-const VERSION = 'seen-v1.0.0';
+const VERSION = 'seen-v1.1.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/data.js', 'js/store.js', 'js/stats.js', 'js/map.js', 'js/sheet.js',
