@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Seen</title>
+  <meta name="description" content="Je eigen reiskaart: landen, regio's en steden afvinken, reizen bijhouden en stempels verdienen.">
+  <meta name="theme-color" content="#F3EEE4">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="vendor/d3.min.js" defer></script>
+  <script src="vendor/topojson-client.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div id="app">
+    <main>
+      <section id="view-map" class="view active" aria-label="Kaart">
+        <canvas id="map" aria-label="Wereldkaart. Tik op een land."></canvas>
+        <div class="map-top">
+          <button class="searchbar" id="open-search">
+            <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4"/></svg>
+            <span>Zoek land, regio of stad</span>
+          </button>
+          <div class="map-counter" id="map-counter"></div>
+        </div>
+        <div class="map-hint" id="map-hint">Tik op een land om je eerste stempel te zetten</div>
+        <div class="map-bottom">
+          <button class="fab" id="locate-btn" aria-label="Naar thuisland">
+            <svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6.5 8 6.5 M6 9.5V20h12V9.5 M10 20v-5h4v5"/></svg>
+          </button>
+          <div class="seg floating" id="layer-seg" role="tablist" aria-label="Laag">
+            <button class="on" data-layer="countries">Landen</button>
+            <button data-layer="regions">Regio's</button>
+            <button data-layer="cities">Steden</button>
+          </div>
+          <button class="fab" id="mode-btn" aria-label="Wereldbol"></button>
+        </div>
+        <div id="sheet" class="sheet" aria-label="Landinformatie">
+          <div class="sheet-grip"><span></span></div>
+          <div class="sheet-body"></div>
+        </div>
+      </section>
+      <section id="view-passport" class="view scroll" aria-label="Paspoort"></section>
+      <section id="view-trips" class="view scroll" aria-label="Reizen"></section>
+      <section id="view-more" class="view scroll" aria-label="Meer"></section>
+    </main>
+    <nav class="tabs" aria-label="Navigatie">
+      <button class="on" data-view="map"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z M9 4v13.5 M15 6.5V20"/></svg><span>Kaart</span></button>
+      <button data-view="passport"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z M12 8a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 12 8z M8.8 11.2h6.4 M9.5 17.5h5"/></svg><span>Paspoort</span></button>
+      <button data-view="trips"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M8 17h7.5a3 3 0 0 0 0-6h-7a3 3 0 0 1 0-6H16"/></svg><span>Reizen</span></button>
+      <button data-view="more"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 5v4 M9 15v4"/></svg><span>Meer</span></button>
+    </nav>
+  </div>
+
+  <div id="search" class="overlay" aria-label="Zoeken"></div>
+  <div id="modal-root"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="splash"><div class="splash-logo"></div><p>Seen</p></div>
+</body>
+</html>
