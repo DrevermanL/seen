@@ -46,6 +46,12 @@ Versie 1.4.0 staat in branch `in-ontwikkeling` en is lokaal getest, maar "nog ni
 gebruiker. `main` (live) is nog 1.2.0. Volgende stap: met de gebruiker doorlopen wat er nog moet
 gebeuren, daarna met akkoord live zetten en op de telefoon installeren via Chrome.
 
+## Lokaal testen
+`.claude/launch.json` start de testserver als "seen" (`py tools/serve.py 8771`, zonder cache; de service
+worker staat op localhost uit, tenzij `?sw=1`). Werkt `py` niet, pas `runtimeExecutable` dan aan naar het
+pad van python.exe op deze laptop. Voor nieuwe kaartdata zijn downloads en Node + mapshaper nodig (zie
+de kop van `tools/build_data.py`); de gebouwde data staat al in `data/`, dus meestal is dat niet nodig.
+
 ## Les
 Een geneste PowerShell-array met één paar `@(@('a','b'))` wordt platgeslagen; dat heeft ooit 5 bestanden
 beschadigd. Gebruik voor hernoemen over meerdere bestanden Edit of Python.
