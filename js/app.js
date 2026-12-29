@@ -1,10 +1,12 @@
-import { D, loadCore, loadRegions } from './data.js';
+import { D, loadCore, hooks } from './data.js';
+import { openQuickAdd } from './quickadd.js';
 import * as S from './store.js';
 import { MapView } from './map.js';
 import { Sheet } from './sheet.js';
 import { renderPassport } from './passport.js';
 import { renderTrips } from './trips.js';
 import { renderMore } from './more.js';
+import { renderFriends, openFriend, handleIncoming } from './friends.js';
 import { openSearch, closeSearch, searchOpen } from './search.js';
 import { openShare } from './share.js';
 import { computeStats, pctText } from './stats.js';
@@ -40,6 +42,7 @@ addEventListener('popstate', () => {
 const views = {
   passport: () => renderPassport($('#view-passport'), { onCountry: openCountry, onShare: openShare }),
   trips: () => renderTrips($('#view-trips'), { onCountry: openCountry, pickCountry }),
+  friends: () => renderFriends($('#view-friends')),
   more: () => renderMore($('#view-more')),
 };
 function showView(name, push = true) {
@@ -88,11 +91,6 @@ function startSearch() {
   pushLayer('search');
   openSearch({
     onCountry: cc => openCountry(cc),
-    onRegion: f => {
-      openCountry(f.properties.c, { fly: false });
-      setLayer('regions');
-      map.flyToRegion(f);
-    },
     onCity: c => {
       openCountry(c.c, { fly: false, focusCity: c.id });
       map.flyToPoint(c.lon, c.lat, 14);
@@ -105,7 +103,7 @@ function startSearch() {
 function setLayer(l) {
   for (const b of $$('#layer-seg button')) b.classList.toggle('on', b.dataset.layer === l);
   map.setLayer(l);
-  const hint = { regions: "Tik op een zone om hem af te vinken", cities: 'Tik op een stad om hem af te vinken' }[l];
+  const hint = { cities: 'Tik op een stad om hem af te vinken' }[l];
   if (hint) toast(hint);
 }
 function setMode(m) {
@@ -122,7 +120,10 @@ function updateCounter() {
 // ---------- opstarten ----------
 async function boot() {
   try {
-    await loadCore();
+    await loadCore({ ukParts: !!S.state.settings.ukParts });
+    S.syncUK(D.ukParts);
+    hooks.cities = () => S.remapPlaces('cities', id => D.cities.byId.get(id)?.c);
+    hooks.airports = () => S.remapPlaces('airports', id => D.airports.byId.get(id)?.c);
   } catch (e) {
     $('#splash').innerHTML = `<p>De kaart kon niet laden.<br><small>${e.message}</small></p><button class="btn primary" onclick="location.reload()">Opnieuw</button>`;
     return;
@@ -135,15 +136,9 @@ async function boot() {
       pushLayer('sheet');
       map.reveal(cc, sheet.coveredPx());
     },
-    onRegion: f => {
-      const cc = f.properties.c, on = !S.regionVisited(f.id);
-      S.setRegion(f.id, cc, on); haptic(on ? 14 : 8);
-      if (on) map.pulse(window.d3.geoCentroid(f));
-      toast(`${f.properties.n} ${on ? '✓' : 'uitgevinkt'}`, { label: 'Ongedaan maken', run: () => S.setRegion(f.id, cc, !on) });
-    },
     onCity: c => {
       const on = !S.cityVisited(c.id);
-      S.setCity(c.id, c.c, on, c.r); haptic(on ? 14 : 8);
+      S.setCity(c.id, c.c, on); haptic(on ? 14 : 8);
       if (on) map.pulse([c.lon, c.lat]);
       toast(`${c.n} ${on ? '✓' : 'uitgevinkt'}`, { label: 'Ongedaan maken', run: () => S.setCity(c.id, c.c, !on) });
     },
@@ -153,6 +148,7 @@ async function boot() {
   if (map.mode === 'globe') setMode('globe'); else setMode('flat');
 
   $('#open-search').onclick = startSearch;
+  $('#add-btn').onclick = () => openQuickAdd();
   $('#mode-btn').onclick = () => setMode(map.mode === 'globe' ? 'flat' : 'globe');
   $('#layer-seg').onclick = e => { const b = e.target.closest('[data-layer]'); if (b) setLayer(b.dataset.layer); };
   $('#locate-btn').onclick = () => {
@@ -176,9 +172,13 @@ async function boot() {
   updateCounter();
   $('#splash').classList.add('hide');
   setTimeout(() => $('#splash').remove(), 500);
-  if (Object.keys(S.state.regions).length) loadRegions().then(r => { S.pruneRegions(r.byId); map.ensureRegions(); });
 
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  // vriendenlink geopend (bij opstarten, of terwijl de app al open was)
+  const incoming = () => handleIncoming(id => { showView('friends'); openFriend(id); });
+  incoming();
+  addEventListener('hashchange', incoming);
 }
 
 // ---------- offline (service worker) ----------

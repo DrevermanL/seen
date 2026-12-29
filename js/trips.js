@@ -1,10 +1,12 @@
 // Tab "Reizen": tijdlijn (gepland + afgelopen), wensenlijst en vliegvelden.
-import { D, CONTINENT_NAME, loadAirports, norm } from './data.js';
+import { D, CONTINENT_NAME, loadAirports, norm, normCodes, contName } from './data.js';
+import { statsFor, pctText } from './stats.js';
 import * as S from './store.js';
 import { editTrip } from './sheet.js';
 import { icon, esc, fmtRange, toast, haptic, tripDays, today, TRANSPORT_NAME } from './ui.js';
 
 let tab = 'timeline';
+let statYear = 'all';
 let apMode = 'popular', apCountry = '', apQuery = '';
 
 // Drukste/bekendste vliegvelden (eigen selectie), met de Nederlandse en Belgische erbij
@@ -34,6 +36,8 @@ export function renderTrips(root, ctx) {
     ${tab === 'timeline' ? timeline(upcoming, past) : tab === 'wish' ? wishlist(wish, wishDone) : airports()}`;
 
   root.onclick = async e => {
+    const y = e.target.closest('[data-year]');
+    if (y) { statYear = y.dataset.year; return renderTrips(root, ctx); }
     const t = e.target.closest('[data-tab]');
     if (t) { tab = t.dataset.tab; return renderTrips(root, ctx); }
     const m = e.target.closest('[data-ap]');
@@ -78,6 +82,46 @@ export function renderTrips(root, ctx) {
   };
 }
 
+// ---------- reispaspoort: statistieken per jaar ----------
+const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+function tripStats(past) {
+  const years = [...new Set(past.map(t => (t.from || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  if (statYear !== 'all' && !years.includes(statYear)) statYear = 'all';
+  const list = statYear === 'all' ? past : past.filter(t => (t.from || '').startsWith(statYear));
+  const days = list.reduce((s, t) => s + (tripDays(t) || 0), 0);
+  const withDays = list.filter(t => tripDays(t)).length;
+  const s = statsFor(normCodes(list.map(t => t.cc)));
+  const bars = statYear === 'all'
+    ? years.slice(0, 8).reverse().map(y => [y, past.filter(t => (t.from || '').startsWith(y)).length])
+    : MONTHS.map((m, i) => [m, list.filter(t => +(t.from || '').slice(5, 7) === i + 1).length]);
+  const max = Math.max(1, ...bars.map(b => b[1]));
+  const per = new Map();
+  for (const t of list) { const e = per.get(t.cc) || { n: 0, d: 0 }; e.n++; e.d += tripDays(t) || 0; per.set(t.cc, e); }
+  const top = [...per].sort((a, b) => b[1].d - a[1].d || b[1].n - a[1].n).slice(0, 3);
+  const num = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
+  const dec = v => v.toFixed(1).replace('.', ',').replace(',0', '');
+  return `<section class="card rp">
+    <div class="sec-head"><h2>Reispaspoort</h2><span class="muted small">${statYear === 'all' ? 'aller tijden' : statYear}</span></div>
+    <div class="rp-years"><button class="${statYear === 'all' ? 'on' : ''}" data-year="all">Alles</button>${years.map(y =>
+      `<button class="${statYear === y ? 'on' : ''}" data-year="${y}">${y}</button>`).join('')}</div>
+    <div class="rp-grid">
+      ${num(list.length, list.length === 1 ? 'reis' : 'reizen')}
+      ${num(days, 'dagen onderweg')}
+      ${num(withDays ? dec(days / withDays) : '–', 'dagen gemiddeld')}
+      ${num(s.allCount, s.allCount === 1 ? 'land' : 'landen')}
+      ${num(s.continents, s.continents === 1 ? 'continent' : 'continenten')}
+      ${num(pctText(s.pct), 'wereld verkend')}
+    </div>
+    <div class="rp-chart" aria-label="Reizen per ${statYear === 'all' ? 'jaar' : 'maand'}">${bars.map(([l, v]) =>
+      `<div class="rp-bar"><b>${v || ''}</b><i style="height:${(v / max * 100).toFixed(0)}%"></i><span>${l}</span></div>`).join('')}</div>
+    ${days ? `<p class="muted small rp-time">Reistijd: ${days} dagen · ${dec(days / 7)} weken · ${dec(days / 30.44)} maanden${days >= 365 ? ` · ${dec(days / 365.25)} jaar` : ''}</p>` : ''}
+    ${top.length ? `<h3 class="group">Meest bezocht</h3><ol class="rp-top">${top.map(([cc, e]) => {
+      const c = D.byId.get(cc) || { f: '', n: cc };
+      return `<li><span>${c.f} ${esc(c.n)}</span><span class="muted">${e.n} ${e.n === 1 ? 'reis' : 'reizen'}${e.d ? ` · ${e.d} dagen` : ''}</span></li>`;
+    }).join('')}</ol>` : ''}
+  </section>`;
+}
+
 // ---------- tijdlijn ----------
 function tripCard(t) {
   const c = D.byId.get(t.cc) || { f: '', n: t.cc };
@@ -98,7 +142,7 @@ function timeline(upcoming, past) {
       <p>Leg je reizen vast met datum, vervoer en plaats. Ook toekomstige reizen: die komen onder "Gepland".</p>
       <button class="btn primary" data-a="add">${icon('plus', 18)} Eerste reis toevoegen</button></div>`;
   }
-  let out = '';
+  let out = past.length ? tripStats(past) : '';
   if (upcoming.length) {
     const next = upcoming[0];
     const d = Math.round((Date.parse(next.from) - Date.parse(today())) / 864e5);
@@ -131,7 +175,7 @@ function wishlist(wish, done) {
   }
   const row = (c, isDone) => `<li class="wish-row">
     <button class="wish-main" data-a="open" data-cc="${c.id}"><span class="tl-flag">${c.f}</span>
-      <span class="tl-text"><b>${esc(c.n)}</b><small>${CONTINENT_NAME[c.c]}${c.cap ? ' · ' + esc(c.cap) : ''}</small></span></button>
+      <span class="tl-text"><b>${esc(c.n)}</b><small>${contName(c)}${c.cap ? ' · ' + esc(c.cap) : ''}</small></span></button>
     ${isDone ? `<span class="done-tag">${icon('check', 14)} gelukt</span>`
       : `<button class="icon-btn accent" data-a="been" data-cc="${c.id}" aria-label="Bezocht">${icon('check', 20)}</button>`}
     <button class="icon-btn" data-a="unwish" data-cc="${c.id}" aria-label="Verwijderen">${icon('x', 18)}</button></li>`;

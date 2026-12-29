@@ -1,10 +1,10 @@
 // Paneel dat omhoog schuift als je op een land tikt.
 /* global d3 */
-import { D, CONTINENT_NAME, loadRegions, loadCities, loadAirports, norm } from './data.js';
+import { D, CONTINENT_NAME, loadCities, loadAirports, norm, contName } from './data.js';
 import * as S from './store.js';
 import { miller, readColors } from './map.js';
+import { friendsIn } from './friends.js';
 
-const regionName = id => (id && D.regions?.byId.get(id)?.properties.n) || '';
 function largestPolygon(f) {
   if (f.geometry.type !== 'MultiPolygon') return f.geometry;
   let best = null, a = -1;
@@ -38,7 +38,6 @@ export class Sheet {
     this.ui.focusCity = focusCity;
     this.render();
     this.snap(full ? 'full' : (this.pos === 'full' ? 'full' : 'peek'));
-    loadRegions().then(() => this.cc === cc && this.render());
     loadCities().then(() => this.cc === cc && this.render());
     loadAirports().then(() => this.cc === cc && this.render());
   }
@@ -113,10 +112,8 @@ export class Sheet {
     const scroll = this.body.scrollTop;
     const focusId = document.activeElement && this.body.contains(document.activeElement) ? document.activeElement.id : null;
 
-    const regions = D.regions ? (D.regions.byCountry.get(cc) || []) : null;
-    const regOn = regions ? regions.filter(r => S.regionVisited(r.id)).length : Object.values(S.state.regions).filter(x => x === cc).length;
     const trips = S.state.trips.filter(t => t.cc === cc).sort((a, b) => (b.from || '').localeCompare(a.from || ''));
-    const meta = [CONTINENT_NAME[c.c], c.cap && `hoofdstad ${c.cap}`, c.u ? 'VN-lid' : 'gebied'].filter(Boolean).join(' · ');
+    const meta = [contName(c), c.cap && `hoofdstad ${c.cap}`, c.s ? 'deel van het VK' : c.u ? 'VN-lid' : (c.id === 'VA' || c.id === 'PS') ? 'VN-waarnemer' : 'gebied'].filter(Boolean).join(' · ');
 
     this.body.innerHTML = `
       <header class="sh-head">
@@ -126,11 +123,11 @@ export class Sheet {
       </header>
       <div class="status-row">
         <button class="status ${visited ? 'on' : ''}" data-a="visited">${icon('check', 18)}<span>${visited ? 'Bezocht' : 'Stempel'}</span></button>
-        <button class="status wish ${st.w ? 'on' : ''}" data-a="wish">${icon('heart', 18)}<span>Wil ik heen</span></button>
-        <button class="status home ${st.h ? 'on' : ''}" data-a="home" aria-label="Thuisland">${icon('home', 18)}<span>Thuis</span></button>
+        <button class="status wish ${st.w ? 'on' : ''}" data-a="wish">${icon('heart', 17)}<span>Wil heen</span></button>
+        <button class="status lived ${st.l || st.h ? 'on' : ''}" data-a="lived">${icon('pin', 17)}<span>Gewoond</span></button>
+        <button class="status home ${st.h ? 'on' : ''}" data-a="home" aria-label="Thuisland">${icon('home', 17)}<span>Thuis</span></button>
       </div>
-      ${visited ? `<div class="rating" role="group" aria-label="Beoordeling"><span>Hoe vond je het?</span>
-        ${[1, 2, 3, 4, 5].map(i => `<button data-a="rate" data-v="${i}" class="${(st.rate || 0) >= i ? 'on' : ''}" aria-label="${i} sterren">${icon('star', 22)}</button>`).join('')}</div>` : ''}
+      ${(fr => fr.length ? `<p class="fr-also">${icon('users', 16)} <span>${esc(fr.length > 3 ? `${fr.slice(0, 3).join(', ')} en nog ${fr.length - 3}` : fr.join(fr.length === 2 ? ' en ' : ', '))} ${fr.length === 1 ? 'was' : 'waren'} hier ook</span></p>` : '')(friendsIn(cc))}
 
       <section class="sh-sec">
         <div class="sec-head"><h3>Reizen</h3><button class="link-btn" data-a="add-trip">${icon('plus', 16)} Reis toevoegen</button></div>
@@ -143,7 +140,6 @@ export class Sheet {
         : `<p class="muted small">Leg vast wanneer je hier was. Dan komt het in je tijdlijn.</p>`}
       </section>
 
-      ${c.r > 0 ? this.regionsHTML(cc, regions, regOn, c) : ''}
       ${this.citiesHTML(cc)}
       ${this.airportsHTML(cc)}
 
@@ -151,66 +147,50 @@ export class Sheet {
         <div class="sec-head"><h3>Notities</h3><span class="muted small">alleen voor jou</span></div>
         <textarea id="sh-note" rows="3" placeholder="Wat wil je onthouden? Eten, mensen, plekken…">${esc(st.note || '')}</textarea>
       </section>
-      <p class="facts muted small">${c.a ? `Oppervlakte ${nf(c.a)} km²` : ''}${c.r ? ` · ${c.r} regio's` : ''}</p>`;
+      <p class="facts muted small">${c.a ? `Oppervlakte ${nf(c.a)} km²` : ''}</p>`;
 
-    this.drawMiniMap();
+    this.drawCityMap();
     this.body.scrollTop = scroll;
     if (focusId) { const f = document.getElementById(focusId); if (f) { f.focus(); if (f.setSelectionRange) f.setSelectionRange(f.value.length, f.value.length); } }
   }
 
-  regionsHTML(cc, regions, regOn, c) {
-    const total = c.r;
-    const pct = Math.round(regOn / total * 100);
-    let list = '';
-    if (regions) {
-      const q = norm(this.ui.rq || '');
-      let shown = q ? regions.filter(r => norm(r.properties.n).includes(q)) : regions;
-      const many = shown.length > 10 && !this.ui.allRegions && !q;
-      if (many) shown = shown.slice(0, 8);
-      list = `
-        ${regions.length > 12 ? `<input id="sh-rq" class="mini-search" type="search" placeholder="Zoek regio" value="${esc(this.ui.rq || '')}">` : ''}
-        <ul class="check-list">${shown.map(r => `
-          <li><label><input type="checkbox" data-a="region" data-id="${esc(r.id)}" ${S.regionVisited(r.id) ? 'checked' : ''}>
-          <span class="box">${icon('check', 14)}</span><span>${esc(r.properties.n)}</span></label></li>`).join('')}</ul>
-        ${many ? `<button class="link-btn" data-a="all-regions">Toon alle ${regions.length}</button>` : ''}
-        <div class="row-btns"><button class="btn small ghost" data-a="regions-all">Alles</button><button class="btn small ghost" data-a="regions-none">Geen</button></div>`;
-    } else list = '<p class="muted small">Regio\'s laden…</p>';
-    return `<section class="sh-sec">
-      <div class="sec-head"><h3>Regio's</h3><span class="muted small">tik op de kaart om af te vinken</span></div>
-      ${regions && regions.length > 1 ? '<canvas class="mini-map" aria-label="Kaart van de regio\'s"></canvas>' : ''}
-      <div class="reg-score"><span><b>${regOn}</b> / ${total} regio's</span><span><b>${pct}%</b> verkend</span></div>
-      <div class="bar"><i style="width:${pct}%"></i></div>${list}</section>`;
-  }
 
-  // Kaartje van het land met zijn regio's; tikken vinkt een regio aan of uit.
-  drawMiniMap() {
-    const cv = this.body.querySelector('.mini-map');
-    if (!cv || !D.regions) return;
-    const regs = D.regions.byCountry.get(this.cc) || [];
+  // Kaartje van het land met je bezochte steden als stippen: zo zie je waar in het land je was.
+  drawCityMap() {
+    const cv = this.body.querySelector('.city-map');
     const main = D.world.byId.get(this.cc);
+    if (!cv || !main || !D.cities) return;
+    const mine = Object.keys(S.state.cities).filter(id => S.state.cities[id] === this.cc)
+      .map(id => D.cities.byId.get(id)).filter(Boolean).sort((a, b) => b.p - a.p);
     const w = cv.clientWidth, h = Math.round(Math.min(300, w * 0.8)), dpr = Math.min(devicePixelRatio || 1, 2.5);
     cv.style.height = h + 'px'; cv.width = w * dpr; cv.height = h * dpr;
-    // inzoomen op het hoofdgebied (geen overzeese stukjes)
-    const focus = main && main._mb ? { type: 'Feature', geometry: largestPolygon(main) } : { type: 'FeatureCollection', features: regs };
-    const proj = miller().fitExtent([[8, 8], [w - 8, h - 8]], focus);
+    // inzoomen op het hoofdgebied plus je steden (ook als die op een eiland liggen)
+    const focus = { type: 'GeometryCollection', geometries: [largestPolygon(main), { type: 'MultiPoint', coordinates: mine.map(c => [c.lon, c.lat]) }] };
+    const proj = miller().fitExtent([[18, 18], [w - 18, h - 18]], focus);
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const path = d3.geoPath(proj, ctx);
     const C = readColors();
     ctx.fillStyle = C.sea; ctx.fillRect(0, 0, w, h);
-    for (const r of regs) {
-      ctx.beginPath(); path(r);
-      ctx.fillStyle = S.regionVisited(r.id) ? C.region : C.land; ctx.fill();
-      ctx.strokeStyle = C.border; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.beginPath(); for (const f of D.world.features) if (f !== main) path(f);
+    ctx.fillStyle = C.land; ctx.fill(); ctx.strokeStyle = C.border; ctx.lineWidth = 0.6; ctx.stroke();
+    ctx.beginPath(); path(main); ctx.fillStyle = C.visitedSoft; ctx.fill(); ctx.strokeStyle = C.border; ctx.lineWidth = 1; ctx.stroke();
+    const pts = mine.map(c => [c, proj([c.lon, c.lat])]);
+    for (const [, [x, y]] of pts) {
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fillStyle = C.visited; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = C.halo; ctx.stroke();
     }
-    cv.onclick = e => {
-      const p = proj.invert([e.offsetX, e.offsetY]);
-      const r = p && regs.find(g => d3.geoContains(g, p));
-      if (!r) return;
-      const on = !S.regionVisited(r.id);
-      S.setRegion(r.id, this.cc, on); haptic(on ? 14 : 8);
-      toast(`${r.properties.n} ${on ? '✓' : 'uitgevinkt'}`);
-    };
+    // namen: grootste steden eerst, niet over elkaar heen
+    ctx.font = '600 12px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+    const taken = [];
+    for (const [c, [x, y]] of pts) {
+      const tw = ctx.measureText(c.n).width, left = x + tw + 10 > w;
+      const bx = left ? x - 8 - tw : x + 8, box = [bx - 2, y - 8, bx + tw + 2, y + 8];
+      if (taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+      taken.push(box);
+      ctx.lineWidth = 3; ctx.strokeStyle = C.halo; ctx.strokeText(c.n, bx, y);
+      ctx.fillStyle = C.ink; ctx.fillText(c.n, bx, y);
+    }
   }
 
   airportsHTML(cc) {
@@ -240,12 +220,12 @@ export class Sheet {
       .map(x => `<button class="city-chip" data-a="city" data-id="${x.id}">${esc(x.n)} ${icon('x', 14)}</button>`).join('');
     return `<section class="sh-sec">
       <div class="sec-head"><h3>Steden</h3><span class="count">${mine.length}</span></div>
-      ${chips ? `<div class="chips">${chips}</div>` : ''}
+      ${chips ? `<canvas class="mini-map city-map" aria-label="Kaart met je steden in ${esc(D.byId.get(cc).n)}"></canvas><div class="chips">${chips}</div>` : ''}
       ${all.length ? `<input id="sh-cq" class="mini-search" type="search" placeholder="Zoek stad in ${esc(D.byId.get(cc).n)}" value="${esc(this.ui.cq || '')}">
       <ul class="check-list">${shown.map(x => `
         <li class="${focus === x ? 'focus' : ''}"><label><input type="checkbox" data-a="city" data-id="${x.id}" ${S.cityVisited(x.id) ? 'checked' : ''}>
         <span class="box">${icon('check', 14)}</span><span class="cl-text">${esc(x.n)}${x.cap ? ' <em>hoofdstad</em>' : ''}
-        <small>${esc(regionName(x.r))}</small></span></label></li>`).join('')}</ul>`
+        <small>${nf(x.p)} inwoners</small></span></label></li>`).join('')}</ul>`
       : '<p class="muted small">Geen steden bekend voor dit gebied.</p>'}
     </section>`;
   }
@@ -262,15 +242,14 @@ export class Sheet {
         const was = S.isVisited(cc);
         if (was && S.isHome(cc)) { S.setHome(cc, false); S.setVisited(cc, false); toast(`${c.n} is niet meer je thuisland`); return; }
         if (was) {
-          const regs = Object.keys(S.state.regions).filter(id => S.state.regions[id] === cc);
           const cits = Object.keys(S.state.cities).filter(id => S.state.cities[id] === cc);
-          if (regs.length || cits.length) {
+          if (cits.length) {
             const wipe = await dialog({
               title: `${c.n} uitvinken?`,
-              body: `Je hebt hier ${regs.length} regio's en ${cits.length} steden gemarkeerd. Wil je die ook wissen?`,
+              body: `Je hebt hier ${cits.length} ${cits.length === 1 ? 'stad' : 'steden'} gemarkeerd. Wil je die ook wissen?`,
               ok: 'Ook wissen', cancel: 'Bewaren',
             });
-            if (wipe) { S.setRegions(regs, cc, false); for (const id of cits) S.setCity(id, cc, false); }
+            if (wipe) { for (const id of cits) S.setCity(id, cc, false); }
           }
           S.setVisited(cc, false);
           toast(`${c.n} uitgevinkt`, { label: 'Ongedaan maken', run: () => S.setVisited(cc, true) });
@@ -283,21 +262,21 @@ export class Sheet {
         return;
       }
       case 'wish': return S.setWish(cc, !S.isWish(cc));
+      case 'lived': {
+        if (S.isHome(cc)) return toast(`${c.n} is je thuisland`);
+        const on = !S.isLived(cc);
+        S.setLived(cc, on);
+        if (on) { haptic(14); toast(`Je hebt in ${c.n} gewoond`); }
+        return;
+      }
       case 'home': {
         const on = !S.isHome(cc);
         S.setHome(cc, on);
         if (on) toast(`${c.n} is je thuisland`);
         return;
       }
-      case 'rate': { const v = +b.dataset.v; return S.setRating(cc, (S.country(cc).rate === v) ? 0 : v); }
       case 'add-trip': return editTrip({ cc });
       case 'edit-trip': return editTrip(S.state.trips.find(t => t.id === b.dataset.id));
-      case 'all-regions': this.ui.allRegions = true; return this.render();
-      case 'regions-all':
-      case 'regions-none': {
-        const list = (D.regions?.byCountry.get(cc) || []).map(r => r.id);
-        return S.setRegions(list, cc, a === 'regions-all');
-      }
       case 'city': return S.setCity(b.dataset.id, cc, !S.cityVisited(b.dataset.id));
       case 'all-airports': this.ui.allAirports = true; return this.render();
     }
@@ -305,10 +284,8 @@ export class Sheet {
   input(e) {
     const t = e.target;
     if (t.id === 'sh-note') { S.setNote(this.cc, t.value); return; }
-    if (t.id === 'sh-rq') { this.ui.rq = t.value; return this.render(); }
     if (t.id === 'sh-cq') { this.ui.cq = t.value; return this.render(); }
-    if (t.dataset.a === 'region') return S.setRegion(t.dataset.id, this.cc, t.checked);
-    if (t.dataset.a === 'city') return S.setCity(t.dataset.id, this.cc, t.checked, D.cities?.byId.get(t.dataset.id)?.r);
+    if (t.dataset.a === 'city') return S.setCity(t.dataset.id, this.cc, t.checked);
     if (t.dataset.a === 'airport') return S.setAirport(t.dataset.id, this.cc, t.checked);
   }
 }

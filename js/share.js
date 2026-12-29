@@ -1,7 +1,7 @@
 // Deelkaart: een mooie afbeelding van je reiskaart voor WhatsApp, Instagram enz.
 import { D, CONTINENTS } from './data.js';
 import { state } from './store.js';
-import { computeStats, pctText } from './stats.js';
+import { computeStats, pctText, modeLabel } from './stats.js';
 import { drawStaticWorld } from './map.js';
 import { html, icon, toast, $ } from './ui.js';
 
@@ -59,15 +59,15 @@ export async function makeShareImage() {
   ctx.fillStyle = COL.ink2; ctx.font = '600 26px system-ui, sans-serif';
   ctx.fillText(`${pctText(s.areaPct)} van het wereldoppervlak`, P, by);
   ctx.textAlign = 'right';
-  ctx.fillText(`${s.unCount} van 193 VN-landen`, W - P, by);
+  ctx.fillText(`${s.count} van ${s.total} ${modeLabel(s.mode)}`, W - P, by);
   ctx.textAlign = 'left';
   roundRect(ctx, P, by + 22, W - 2 * P, 14, 7); ctx.fillStyle = COL.line; ctx.fill();
-  roundRect(ctx, P, by + 22, Math.max(14, (W - 2 * P) * s.unCount / 193), 14, 7); ctx.fillStyle = COL.visited; ctx.fill();
+  roundRect(ctx, P, by + 22, Math.max(14, (W - 2 * P) * s.pct), 14, 7); ctx.fillStyle = COL.visited; ctx.fill();
 
   // vier cijfers
   const boxes = [
-    [s.continents + '/7', 'continenten'], [String(s.regions), "regio's"],
-    [String(s.cities), 'steden'], [String(s.trips), s.trips === 1 ? 'reis' : 'reizen'],
+    [s.continents + '/7', 'continenten'], [String(s.cities), s.cities === 1 ? 'stad' : 'steden'],
+    [String(s.airports), s.airports === 1 ? 'vliegveld' : 'vliegvelden'], [String(s.trips), s.trips === 1 ? 'reis' : 'reizen'],
   ];
   const gap = 20, bwid = (W - 2 * P - gap * 3) / 4, top = 1080;
   boxes.forEach(([v, l], i) => {

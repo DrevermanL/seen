@@ -2,8 +2,10 @@
 import * as S from './store.js';
 import { icon, esc, dialog, toast } from './ui.js';
 import { MAP_THEMES } from './themes.js';
+import { D } from './data.js';
+import { unList } from './stats.js';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.4.0';
 let installEvent = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -11,7 +13,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 export function renderMore(root) {
   const st = S.state.settings;
   const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) =>
-    `<button class="${st[key] === v ? 'on' : ''}" data-set="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
+    `<button class="${(st[key] ?? '') === v ? 'on' : ''}" data-set="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const last = st.lastBackup ? new Date(st.lastBackup).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
 
   root.innerHTML = `
@@ -28,8 +30,7 @@ export function renderMore(root) {
     <section class="card">
       <h2>Weergave</h2>
       <div class="set-row"><span>Thema</span>${seg('theme', [['auto', 'Auto'], ['light', 'Licht'], ['dark', 'Donker']])}</div>
-      <div class="set-row"><span>Tellen als</span>${seg('count', [['un', 'VN-landen'], ['all', 'Alle gebieden']])}</div>
-      <p class="muted small">VN-landen: de 193 lidstaten. Alle gebieden: ook plekken als Groenland, Taiwan, Aruba en Kosovo (250 in totaal).</p>
+
       <h3 class="group">Kaartthema</h3>
       <div class="themes">${MAP_THEMES.map(t => {
         const sw = t.id === 'auto' ? ['var(--map-sea)', 'var(--map-land)', 'var(--visited)', 'var(--wish)', 'var(--home)']
@@ -41,6 +42,18 @@ export function renderMore(root) {
       <div class="set-row"><span>Kaart bij opstarten</span>${seg('view', [['flat', 'Plat'], ['globe', 'Wereldbol']])}</div>
       <label class="set-field"><span>Je naam <span class="muted">(voor je paspoort en deelkaart)</span></span>
         <input id="set-name" type="text" maxlength="30" value="${esc(st.name)}" placeholder="Optioneel"></label>
+    </section>
+
+    <section class="card">
+      <h2>Landen tellen</h2>
+      <div class="seg wide">${[['un', `VN-landen (${unList().length})`], ['all', `Alles (${D.countries.length})`]].map(([v, l]) =>
+        `<button class="${st.count === v ? 'on' : ''}" data-set="count" data-v="${v}">${l}</button>`).join('')}</div>
+      <p class="muted small">VN-landen: de 193 lidstaten plus Vaticaanstad en Palestina, net als in been.
+      Alles: ook gebieden als Groenland, Taiwan, Aruba en Kosovo.</p>
+      <div class="set-row"><span>Verenigd Koninkrijk</span>${seg('ukParts', [['', 'Eén land'], ['1', '4 landen']])}</div>
+      <p class="muted small">4 landen: Engeland, Schotland, Wales en Noord-Ierland tellen apart (zoals je in been had). De app start dan even opnieuw.</p>
+      <p class="muted small">Landen op twee continenten tellen zoals in been: Rusland en Turkije bij Europa én Azië, Georgië en Cyprus bij Europa,
+      Azerbeidzjan en Kazachstan bij Azië, Egypte bij Afrika.</p>
     </section>
 
     <section class="card">
@@ -57,7 +70,7 @@ export function renderMore(root) {
 
     <section class="card about">
       <h2>Over Seen</h2>
-      <p class="muted small">Versie ${APP_VERSION}. Je eigen reiskaart: landen, regio's en steden afvinken, reizen bijhouden en stempels verdienen.</p>
+      <p class="muted small">Versie ${APP_VERSION}. Je eigen reiskaart: landen en steden afvinken, reizen bijhouden en stempels verdienen.</p>
       <p class="muted small">Kaartdata: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> (publiek domein).
       Landeninfo: <a href="https://github.com/mledoze/countries" target="_blank" rel="noopener">mledoze/countries</a> (ODbL).
       Steden: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0).
@@ -67,7 +80,15 @@ export function renderMore(root) {
 
   root.onclick = async e => {
     const s = e.target.closest('[data-set]');
-    if (s) { S.setSetting(s.dataset.set, s.dataset.v); return renderMore(root); }
+    if (s) {
+      if (s.dataset.set === 'ukParts') {
+        if ((st.ukParts || '') === s.dataset.v) return;
+        S.setSetting('ukParts', s.dataset.v);
+        toast('Even opnieuw starten…');
+        return setTimeout(() => location.reload(), 500);
+      }
+      S.setSetting(s.dataset.set, s.dataset.v); return renderMore(root);
+    }
     const b = e.target.closest('[data-a]');
     if (!b) return;
     if (b.dataset.a === 'install' && installEvent) {
@@ -77,7 +98,7 @@ export function renderMore(root) {
     }
     if (b.dataset.a === 'backup') return backup(root);
     if (b.dataset.a === 'reset') {
-      const ok = await dialog({ title: 'Alles wissen?', body: 'Al je landen, regio\'s, steden, reizen en notities worden gewist. Dit kun je niet ongedaan maken, tenzij je een back-up hebt.', ok: 'Alles wissen', danger: true });
+      const ok = await dialog({ title: 'Alles wissen?', body: 'Al je landen, steden, reizen en notities worden gewist. Dit kun je niet ongedaan maken, tenzij je een back-up hebt.', ok: 'Alles wissen', danger: true });
       if (ok) { S.resetAll(); toast('Alles gewist'); renderMore(root); }
     }
   };

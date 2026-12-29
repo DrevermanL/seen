@@ -4,12 +4,12 @@ const KEY = 'seen:v1';
 
 const fresh = () => ({
   v: 1,
-  countries: {},   // cc -> {v:1 bezocht, w:1 wil ik heen, h:1 thuisland, note, rate}
-  regions: {},     // regio-id -> landcode
+  countries: {},   // cc -> {v:1 bezocht, w:1 wil ik heen, l:1 gewoond, h:1 thuisland, note, rate}
   cities: {},      // stad-id  -> landcode
   airports: {},    // IATA-code -> landcode
   trips: [],       // {id, cc, from:'2024-03-02', to:'2024-03-09', how:'plane', place, note}
-  settings: { theme: 'auto', count: 'un', name: '', view: 'flat', mapTheme: 'auto' },
+  friends: {},     // vriend-id -> {id, n, t, c:[landcodes], k:[stad-ids], h, a, added}
+  settings: { theme: 'auto', count: 'un', name: '', view: 'flat', mapTheme: 'auto', ukParts: '1' },
 });
 
 export const state = load();
@@ -23,12 +23,13 @@ function load() {
   return fresh();
 }
 
-function migrate(s) {
+function migrate(old) {
   const base = fresh();
+  const { regions, ...s } = old;   // regio's bestaan niet meer (sinds 1.3.0): weglaten
   return {
     ...base, ...s,
-    settings: { ...base.settings, ...(s.settings || {}) },
-    countries: s.countries || {}, regions: s.regions || {}, cities: s.cities || {}, airports: s.airports || {}, trips: s.trips || [],
+    settings: { ...base.settings, ...(s.settings || {}), ...(s.settings?.count === 'un195' ? { count: 'un' } : {}) },
+    countries: s.countries || {}, cities: s.cities || {}, airports: s.airports || {}, trips: s.trips || [], friends: s.friends || {},
   };
 }
 
@@ -53,7 +54,8 @@ function emit(what) { save(); for (const fn of listeners) fn(what); }
 
 // ---- landen ----
 export const country = cc => state.countries[cc] || {};
-export const isVisited = cc => !!(state.countries[cc] && (state.countries[cc].v || state.countries[cc].h));
+export const isVisited = cc => !!(state.countries[cc] && (state.countries[cc].v || state.countries[cc].h || state.countries[cc].l));
+export const isLived = cc => !!(state.countries[cc] && (state.countries[cc].l || state.countries[cc].h));
 export const isWish = cc => !!(state.countries[cc] && state.countries[cc].w);
 export const isHome = cc => !!(state.countries[cc] && state.countries[cc].h);
 
@@ -64,7 +66,7 @@ function patchCountry(cc, patch) {
 }
 
 export function setVisited(cc, on) {
-  // Regio's/steden van het land blijven bewaard, zodat per ongeluk uitvinken niets wist.
+  // Steden van het land blijven bewaard, zodat per ongeluk uitvinken niets wist.
   patchCountry(cc, { v: on ? 1 : 0 });
   emit({ type: 'country', cc });
 }
@@ -74,34 +76,41 @@ export function setHome(cc, on) {
   patchCountry(cc, { h: on ? 1 : 0 });
   emit({ type: 'country', cc });
 }
+export function setLived(cc, on) {
+  patchCountry(cc, on ? { l: 1, v: 1 } : { l: 0 });
+  emit({ type: 'country', cc });
+}
+// VK als 1 of 4 landen: je vinkjes meenemen naar de andere indeling.
+const UK = ['XE', 'XS', 'XW', 'XN'];
+export function syncUK(on) {
+  const c = state.countries, has = (cc, k) => !!(c[cc] && c[cc][k]);
+  let changed = false;
+  for (const k of ['v', 'l', 'w']) {
+    if (on && has('GB', k) && !UK.some(p => has(p, k))) { patchCountry('XE', { [k]: 1 }); changed = true; }
+    if (!on && UK.some(p => has(p, k)) && !has('GB', k)) { patchCountry('GB', { [k]: 1 }); changed = true; }
+  }
+  if (on && has('GB', 'h')) { patchCountry('GB', { h: 0, v: 1 }); patchCountry('XE', { h: 1 }); changed = true; }
+  if (!on && UK.some(p => has(p, 'h'))) { for (const p of UK) if (has(p, 'h')) patchCountry(p, { h: 0, v: 1 }); patchCountry('GB', { h: 1 }); changed = true; }
+  if (changed) save();
+}
+// Steden/vliegvelden aan het juiste land koppelen (na wisselen van VK-indeling).
+export function remapPlaces(key, countryOf) {
+  let n = 0;
+  for (const id of Object.keys(state[key])) {
+    const cc = countryOf(id);
+    if (cc && cc !== state[key][id]) { state[key][id] = cc; n++; }
+  }
+  if (n) emit({ type: key });
+}
 export function setNote(cc, note) { patchCountry(cc, { note }); emit({ type: 'note', cc }); }
 export function setRating(cc, rate) { patchCountry(cc, { rate }); emit({ type: 'country', cc }); }
 
-// ---- regio's & steden (zetten het land automatisch op bezocht) ----
-export const regionVisited = id => !!state.regions[id];
-export function setRegion(id, cc, on) {
-  if (on) { state.regions[id] = cc; if (!isVisited(cc)) patchCountry(cc, { v: 1 }); }
-  else delete state.regions[id];
-  emit({ type: 'region', cc, id });
-}
-export function setRegions(ids, cc, on) {
-  for (const id of ids) { if (on) state.regions[id] = cc; else delete state.regions[id]; }
-  if (on && ids.length && !isVisited(cc)) patchCountry(cc, { v: 1 });
-  emit({ type: 'region', cc });
-}
-// Regio-indeling veranderd (bijv. Franse departementen -> regio's): onbekende id's opruimen.
-export function pruneRegions(valid) {
-  const gone = Object.keys(state.regions).filter(id => !valid.has(id));
-  for (const id of gone) delete state.regions[id];
-  if (gone.length) emit({ type: 'region' });
-}
+// ---- steden (zetten het land automatisch op bezocht) ----
 export const cityVisited = id => !!state.cities[id];
-// regionId: de regio waar de stad in ligt; die wordt dan ook afgevinkt (niet weer uitgevinkt)
-export function setCity(id, cc, on, regionId) {
+export function setCity(id, cc, on) {
   if (on) {
     state.cities[id] = cc;
     if (!isVisited(cc)) patchCountry(cc, { v: 1 });
-    if (regionId) state.regions[regionId] = cc;
   } else delete state.cities[id];
   emit({ type: 'city', cc, id });
 }
@@ -129,6 +138,19 @@ export function deleteTrip(id) {
 }
 
 // ---- instellingen ----
+// ---- vrienden ----
+// Eigen willekeurige id: zo herkent de app van je vriend een bijgewerkte link van jou.
+export function myId() {
+  if (!state.settings.uid) {
+    const r = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+    state.settings.uid = r.replace(/-/g, '').slice(0, 16);
+    save();
+  }
+  return state.settings.uid;
+}
+export function saveFriend(f) { state.friends[f.id] = f; emit({ type: 'friends' }); }
+export function deleteFriend(id) { delete state.friends[id]; emit({ type: 'friends' }); }
+
 export function setSetting(k, v) { state.settings[k] = v; emit({ type: 'settings', key: k }); }
 
 // ---- back-up ----

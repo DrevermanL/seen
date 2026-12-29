@@ -1,7 +1,7 @@
 // Kaart (plat, Miller-projectie) en wereldbol (orthografisch), beide op <canvas>.
 /* global d3 */
-import { D, loadRegions, loadCities, loadAirports } from './data.js';
-import { state, isVisited, isWish, isHome, cityVisited } from './store.js';
+import { D, loadCities, loadAirports } from './data.js';
+import { state, isVisited, isWish, isHome, isLived, cityVisited } from './store.js';
 import { themeById } from './themes.js';
 
 // ---- Miller-projectie: bijna hoekgetrouw zoals Mercator, maar polen blijven eindig ----
@@ -17,12 +17,12 @@ const hitCtx = document.createElement('canvas').getContext('2d');
 
 export function readColors() {
   const th = themeById(state.settings.mapTheme);
-  if (th.id !== 'auto') return { ...th };
+  if (th.id !== 'auto') return { lived: '#E9A825', ...th };
   const cs = getComputedStyle(document.documentElement);
   const v = n => cs.getPropertyValue(n).trim();
   return {
     sea: v('--map-sea'), land: v('--map-land'), border: v('--map-border'), coast: v('--map-coast'),
-    visited: v('--visited'), visitedSoft: v('--visited-soft'), wish: v('--wish'), home: v('--home'),
+    visited: v('--visited'), visitedSoft: v('--visited-soft'), wish: v('--wish'), home: v('--home'), lived: v('--gold'),
     region: v('--region'), ink: v('--ink'), ink2: v('--ink-2'), bg: v('--bg'), halo: v('--map-halo'),
     grat: v('--map-grat'), glow: v('--globe-glow'), space: v('--globe-space'),
   };
@@ -53,7 +53,7 @@ export class MapView {
   constructor(canvas, handlers) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.h = handlers;                  // {onCountry(cc), onRegion(f), onCity(city)}
+    this.h = handlers;                  // {onCountry(cc), onCity(city)}
     this.mode = state.settings.view === 'globe' ? 'globe' : 'flat';
     this.layer = 'countries';
     this.selected = null;
@@ -107,7 +107,6 @@ export class MapView {
       .filter(e => this.mode === 'flat' && (!e.ctrlKey || e.type === 'wheel') && !e.button)
       .on('zoom', e => {
         this.t = e.transform;
-        if (this.t.k > 2.2 && !D.regions) this.ensureRegions();
         this.request();
       });
     this.sel().call(this.zoom).on('dblclick.zoom', null);
@@ -200,18 +199,8 @@ export class MapView {
   }
   async setLayer(l) {
     this.layer = l;
-    if (l === 'regions') await this.ensureRegions();
     if (l === 'cities') await this.ensureCities();
     this.request();
-  }
-  async ensureRegions() {
-    if (this._regionsLoading) return this._regionsLoading;
-    this._regionsLoading = loadRegions().then(R => {
-      for (const f of R.features) prepare(f);
-      this.regionMesh = meshPath(R.mesh);
-      this.request();
-    });
-    return this._regionsLoading;
   }
   async ensureCities() {
     const Cs = await loadCities();
@@ -257,14 +246,6 @@ export class MapView {
     const t = d3.zoomIdentity.translate(this.t.x + (this.W / 2 - x), this.t.y + (freeH * 0.55 - y)).scale(this.t.k);
     this.sel().transition().duration(500).ease(d3.easeCubicOut).call(this.zoom.transform, t);
   }
-  flyToRegion(f) {
-    prepare(f);
-    if (this.mode === 'globe') return this.rotateTo(f._mc, Math.max(this.R, this.R0 * 4));
-    const [[x0, y0], [x1, y1]] = f._mb;
-    const k = Math.max(this.minK, Math.min(120, 0.6 * Math.min(this.W / Math.max(x1 - x0, 0.01), (this.H * 0.45) / Math.max(y1 - y0, 0.01))));
-    const t = d3.zoomIdentity.translate(this.W / 2 - k * (x0 + x1) / 2, this.H * 0.28 - k * (y0 + y1) / 2).scale(k);
-    this.sel().transition().duration(750).ease(d3.easeCubicInOut).call(this.zoom.transform, t);
-  }
   flyToPoint(lon, lat, k = 12) {
     if (this.mode === 'globe') return this.rotateTo([lon, lat], Math.max(this.R, this.R0 * 3));
     const [x, y] = baseProj([lon, lat]);
@@ -296,11 +277,6 @@ export class MapView {
     }
     const f = this.hitFlat(D.world.features, bx, by, 10 / this.t.k);
     if (!f) return;
-    if (this.layer === 'regions' && D.regions) {
-      const list = D.regions.byCountry.get(f.id) || [];
-      const r = this.hitFlat(list, bx, by, 0);
-      if (r) return this.h.onRegion(r);
-    }
     this.h.onCountry(f.id);
   }
   hitFlat(features, bx, by, slop) {
@@ -327,10 +303,6 @@ export class MapView {
     if (this.layer === 'cities') { const c = this.nearestCity(x, y); if (c) return this.h.onCity(c); }
     const f = D.world.features.find(g => d3.geoContains(g, p));
     if (!f) return;
-    if (this.layer === 'regions' && D.regions) {
-      const r = (D.regions.byCountry.get(f.id) || []).find(g => d3.geoContains(g, p));
-      if (r) return this.h.onRegion(r);
-    }
     this.h.onCountry(f.id);
   }
   nearestCity(x, y) {
@@ -349,12 +321,8 @@ export class MapView {
   }
   fillFor(cc) {
     const C = this.C;
-    if (this.layer === 'regions') {
-      // landen zonder toeristische zones (Luxemburg, Zwitserland...) tellen als geheel: bezocht = helemaal gekleurd
-      if (isVisited(cc)) return D.byId.get(cc)?.r ? C.visitedSoft : C.region;
-      return isWish(cc) ? C.wish + '55' : C.land;
-    }
     if (isHome(cc)) return C.home;
+    if (isLived(cc) && this.layer !== 'cities') return C.lived;
     if (isVisited(cc)) return this.layer === 'cities' ? C.visitedSoft : C.visited;
     if (isWish(cc)) return C.wish;
     return C.land;
@@ -379,21 +347,6 @@ export class MapView {
       if (!inView(f._b, view)) continue;
       ctx.fillStyle = this.fillFor(f.id);
       ctx.fill(f._p);
-    }
-    if (D.regions && this.regionMesh) {
-      if (this.layer === 'regions') {
-        ctx.fillStyle = C.region;
-        for (const id in state.regions) {
-          const f = D.regions.byId.get(id);
-          if (f && inView(f._b, view)) ctx.fill(f._p);
-        }
-      }
-      if (k > 1.6 || this.layer === 'regions') {
-        ctx.globalAlpha = this.layer === 'regions' ? 0.9 : Math.min(0.7, (k - 1.6) / 3);
-        ctx.strokeStyle = C.border; ctx.lineWidth = 0.45 / k;
-        ctx.stroke(this.regionMesh);
-        ctx.globalAlpha = 1;
-      }
     }
     ctx.strokeStyle = C.border; ctx.lineWidth = 0.9 / k; ctx.stroke(this.borders);
     ctx.strokeStyle = C.coast; ctx.lineWidth = 0.8 / k; ctx.stroke(this.coast);
@@ -439,12 +392,6 @@ export class MapView {
     for (const [col, fs] of groups) {
       ctx.beginPath(); for (const f of fs) path(f);
       ctx.fillStyle = col; ctx.fill();
-    }
-    if (D.regions && this.layer === 'regions') {
-      ctx.beginPath();
-      for (const id in state.regions) { const f = D.regions.byId.get(id); if (f) path(f); }
-      ctx.fillStyle = C.region; ctx.fill();
-      if (this.regionMesh) { ctx.beginPath(); path(D.regions.mesh); ctx.strokeStyle = C.border; ctx.lineWidth = 0.4; ctx.stroke(); }
     }
     ctx.beginPath(); path(D.world.borders); ctx.strokeStyle = C.border; ctx.lineWidth = 0.7; ctx.stroke();
     ctx.beginPath(); path(D.world.coast); ctx.strokeStyle = C.coast; ctx.lineWidth = 0.7; ctx.stroke();
@@ -571,7 +518,7 @@ export class MapView {
 }
 
 // ---------- statische wereldkaart (paspoort & deelkaart) ----------
-export function drawStaticWorld(ctx, x, y, w, h, colors) {
+export function drawStaticWorld(ctx, x, y, w, h, colors, colorOf) {
   const proj = miller().fitExtent([[x, y], [x + w, y + h]], { type: 'Sphere' });
   // Antarctica weglaten op de kleine kaart: neemt veel ruimte en zegt weinig
   const feats = D.world.features.filter(f => f.id !== 'AQ');
@@ -580,7 +527,7 @@ export function drawStaticWorld(ctx, x, y, w, h, colors) {
   const path = d3.geoPath(proj, ctx);
   const groups = new Map();
   for (const f of feats) {
-    const col = isHome(f.id) ? colors.home : isVisited(f.id) ? colors.visited : isWish(f.id) ? colors.wish : colors.land;
+    const col = colorOf ? colorOf(f.id) : isHome(f.id) ? colors.home : isLived(f.id) && colors.lived ? colors.lived : isVisited(f.id) ? colors.visited : isWish(f.id) ? colors.wish : colors.land;
     if (!groups.has(col)) groups.set(col, []);
     groups.get(col).push(f);
   }
@@ -588,4 +535,5 @@ export function drawStaticWorld(ctx, x, y, w, h, colors) {
   if (colors.border) {
     ctx.beginPath(); path(D.world.borders); ctx.strokeStyle = colors.border; ctx.lineWidth = Math.max(0.4, w / 1400); ctx.stroke();
   }
+  return proj;
 }

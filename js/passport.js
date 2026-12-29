@@ -1,7 +1,7 @@
 // Tab "Paspoort": je score, werelddelen, stempels (prestaties) en bezochte landen.
-import { D, CONTINENTS, loadCities } from './data.js';
+import { D, CONTINENTS, loadCities, contsOf } from './data.js';
 import { state, setSetting } from './store.js';
-import { computeStats, achievements, pctText } from './stats.js';
+import { computeStats, achievements, pctText, modeLabel as labelOf } from './stats.js';
 import { drawStaticWorld } from './map.js';
 import { icon, esc, nf, ICONS } from './ui.js';
 
@@ -10,10 +10,10 @@ export function renderPassport(root, { onCountry, onShare }) {
   const s = computeStats();
   const ach = achievements(s);
   const done = ach.filter(a => a.done).length;
-  const modeLabel = s.mode === 'all' ? 'landen & gebieden' : 'VN-landen';
+  const modeLabel = labelOf(s.mode);
   const name = state.settings.name.trim();
   const mrz = `P<SEEN<<${(name || 'REIZIGER').toUpperCase().replace(/[^A-Z]/g, '<')}`.padEnd(44, '<').slice(0, 44);
-  const mrz2 = `${String(s.allCount).padStart(3, '0')}<${String(s.continents)}<${String(s.regions).padStart(4, '0')}<${String(s.cities).padStart(4, '0')}<${new Date().getFullYear()}`.padEnd(44, '<');
+  const mrz2 = `${String(s.allCount).padStart(3, '0')}<${String(s.continents)}<${String(s.airports).padStart(4, '0')}<${String(s.cities).padStart(4, '0')}<${new Date().getFullYear()}`.padEnd(44, '<');
 
   root.innerHTML = `
     <header class="page-head"><h1>Paspoort</h1>
@@ -33,11 +33,11 @@ export function renderPassport(root, { onCountry, onShare }) {
     </article>
 
     <div class="tiles">
-      ${tile('Landen', s.allCount, `van ${D.countries.length}`)}
+      ${tile('Landen', s.allCount, s.lived ? `${s.lived} gewoond` : `van ${D.countries.length}`)}
       ${tile('Continenten', s.continents, 'van 7')}
       ${tile('Wereld', pctText(s.areaPct), 'van het land')}
-      ${tile("Regio's", s.regions, `van ${nf(s.regionsTotal)}`)}
-      ${tile('Steden', s.cities, s.capitals != null ? `${s.capitals} hoofdsteden` : 'bezocht')}
+      ${tile('Steden', s.cities, 'bezocht')}
+      ${tile('Hoofdsteden', s.capitals ?? '–', `van ${s.unTotal}`)}
       ${tile('Vliegvelden', s.airports, 'geland')}
       ${tile('Reizen', s.trips, s.upcoming ? `+${s.upcoming} gepland` : (s.years ? `in ${s.years} jaar` : 'vastgelegd'))}
       ${tile('Reisdagen', nf(s.days), 'onderweg')}
@@ -65,7 +65,7 @@ export function renderPassport(root, { onCountry, onShare }) {
     <section class="card">
       <h2>Bezochte landen</h2>
       ${s.visited.length ? CONTINENTS.map(k => {
-        const list = s.visited.filter(c => c.c === k.id);
+        const list = s.visited.filter(c => contsOf(c).includes(k.id));
         if (!list.length) return '';
         return `<h3 class="group">${k.n} <span class="muted">${list.length}</span></h3><div class="flag-chips">
           ${list.map(c => `<button class="flag-chip" data-cc="${c.id}"><span>${c.f}</span>${esc(c.n)}</button>`).join('')}</div>`;
@@ -89,7 +89,7 @@ export function renderPassport(root, { onCountry, onShare }) {
     ctx.scale(dpr, dpr);
     // vaste kleuren: de paspoortkaart is in beide thema's donkergroen
     drawStaticWorld(ctx, 0, 0, w, h, {
-      land: 'rgba(255,255,255,0.16)', visited: '#7FE3C8', wish: '#FFB08A', home: '#C3D0FF', border: 'rgba(10,51,64,0.55)',
+      land: 'rgba(255,255,255,0.16)', visited: '#7FE3C8', wish: '#FFB08A', home: '#C3D0FF', lived: '#F2C45A', border: 'rgba(10,51,64,0.55)',
     });
   });
 }

@@ -12,9 +12,8 @@ Verwacht in <map-met-downloads>:
 
 Schrijft naar data/:
   countries.json        landenlijst met NL-namen, vlag, continent, VN-lid, ...
-  world.topo.json       landen (opgelost uit de regio's, zodat randen precies passen)
-  regions.topo.json     regio's (provincies/staten) van de hele wereld
-  cities.json           steden [id, naam, land, lat, lon, inwoners, hoofdstad, regio-id, andere naam]
+  world.topo.json       landen (samengevoegd uit Natural Earth admin-1)
+  cities.json           steden [id, naam, land, lat, lon, inwoners, hoofdstad, andere naam, (VK-deel)]
   airports.json         vliegvelden [IATA, naam, plaats, land, lat, lon, groot]
 """
 import json
@@ -61,11 +60,24 @@ for x in meta:
         "ll": [round(v, 2) for v in (x.get("latlng") or [0, 0])][:2],
     })
 countries.sort(key=lambda c: c["n"])
+# Delen van het VK: alleen gebruikt als je in de app "VK als 4 landen" kiest (eigen codes XE/XS/XW/XN)
+UK_PARTS = [
+    {"id": "XE", "n": "Engeland", "e": "England", "f": "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F", "cap": "Londen", "a": 130279, "ll": [52.5, -1.5]},
+    {"id": "XS", "n": "Schotland", "e": "Scotland", "f": "\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F", "cap": "Edinburgh", "a": 77933, "ll": [56.8, -4.2]},
+    {"id": "XW", "n": "Wales", "e": "Wales", "f": "\U0001F3F4\U000E0067\U000E0062\U000E0077\U000E006C\U000E0073\U000E007F", "cap": "Cardiff", "a": 20779, "ll": [52.3, -3.7]},
+    {"id": "XN", "n": "Noord-Ierland", "e": "Northern Ireland", "f": "\U0001F1EC\U0001F1E7", "cap": "Belfast", "a": 14130, "ll": [54.6, -6.7]},
+]
+for x in UK_PARTS:
+    countries.append({**x, "c": "EU", "u": 0, "s": "GB"})
+countries.sort(key=lambda c: c["n"])
+GB_PART_OF_REGION = {"Northern Ireland": "XN", "West Wales and the Valleys": "XW", "East Wales": "XW",
+                     "Eastern": "XS", "South Western": "XS", "Highlands and Islands": "XS", "North Eastern": "XS"}
+GB_PART_OF_ADMIN1 = {"ENG": "XE", "SCT": "XS", "WLS": "XW", "NIR": "XN"}
 known = {c["id"] for c in countries}
 a3_to_a2 = {x["cca3"]: x["cca2"] for x in meta}
 print("landen:", len(countries), "VN-leden:", sum(c["u"] for c in countries))
 
-# ---------- regio's -> landcode ----------
+# ---------- admin-1-gebieden -> landcode ----------
 ISO2_OVERRIDE = {
     "UA-43": "UA", "UA-40": "UA",  # Krim en Sebastopol: Oekraïne
     "FR-GF": "GF", "FR-MQ": "MQ", "FR-GP": "GP", "FR-RE": "RE", "FR-YT": "YT",
@@ -79,52 +91,7 @@ ADMIN_OVERRIDE = {
     "Baykonur Cosmodrome": "KZ", "Siachen Glacier": "IN",
 }
 
-# ---------- toeristische zones ----------
-# Zie tools/zones.py: per land een handvol zones zoals een reiziger ze ziet; andere landen geen.
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from zones import ZONES
-
-
-def unit_key(p):
-    return p["name"] or "#" + p["iso_3166_2"]
-
-
-ZONE_OF = {}   # cc -> (naam -> zone, regio -> zone)
-for zcc, zs in ZONES.items():
-    by_name, by_region = {}, {}
-    for zone, spec in zs.items():
-        for part in spec.split("|"):
-            target = by_region if part.startswith("R:") else by_name
-            key = part[2:] if part.startswith("R:") else part
-            if key in target and target[key] != zone:
-                raise SystemExit(f"{zcc}: {key!r} staat in twee zones")
-            target[key] = zone
-    ZONE_OF[zcc] = (by_name, by_region)
-zone_used = {cc: set() for cc in ZONES}
-zone_errors = []
-
-
-def zone_of(cc, p):
-    if cc not in ZONE_OF:
-        return None
-    by_name, by_region = ZONE_OF[cc]
-    k = unit_key(p)
-    if k in by_name:
-        zone_used[cc].add(k)
-        return by_name[k]
-    if p.get("region") in by_region:
-        zone_used[cc].add("R:" + p["region"])
-        return by_region[p["region"]]
-    zone_errors.append(f"{cc}: gebied {k!r} (regio {p.get('region')!r}) valt in geen enkele zone")
-    return "?"
-
-
-def slug(s):
-    import unicodedata
-    s = unicodedata.normalize("NFKD", s.replace("đ", "d").replace("Đ", "D"))
-    return "".join(ch for ch in s if ch.isalnum()).lower()
-
-
+# ---------- landvormen: admin-1 samengevoegd per land ----------
 a1 = load("admin1_10m.geojson")
 feats, dropped = [], []
 for f in a1["features"]:
@@ -133,50 +100,29 @@ for f in a1["features"]:
     if cc not in known:
         dropped.append(p["admin"])
         continue
-    name = p["name_nl"] or p["name"] or p["name_en"] or p["gn_name"] or p["woe_name"] or p["admin"]
-    z = zone_of(cc, p)
-    if z:
-        f["properties"] = {"id": f"{cc}.{slug(z)}", "c": cc, "n": z, "z": 1}
-    else:  # land zonder zones: één vorm, alleen voor de landenkaart
-        f["properties"] = {"id": f"{cc}._", "c": cc, "n": "", "z": 0}
+    f["properties"] = {"c": cc}
+    if cc == "GB":
+        f["properties"]["part"] = GB_PART_OF_REGION.get(p.get("region"), "XE")
     feats.append(f)
-if zone_errors:
-    raise SystemExit(" | ".join(zone_errors))
-print("regio's:", len(feats), "weggelaten:", sorted(set(dropped)))
-ids_per_country = {}
-for f in feats:
-    ids_per_country.setdefault(f["properties"]["c"], set()).add(f["properties"]["id"])
-per_country = {cc: len(ids) for cc, ids in ids_per_country.items() if cc in ZONES}
-for zcc, zs in ZONES.items():
-    by_name, by_region = ZONE_OF[zcc]
-    unused = ({k for k in by_name} | {"R:" + k for k in by_region}) - zone_used[zcc]
-    if unused:
-        raise SystemExit(f"{zcc}: onbekende namen in zones.py: {sorted(unused)}")
-    if per_country.get(zcc) != len(zs):
-        raise SystemExit(f"{zcc}: {per_country.get(zcc)} zones gevonden, {len(zs)} verwacht")
-print("zones:", sum(per_country.values()), "in", len(per_country), "landen")
-for c in countries:
-    c["r"] = per_country.get(c["id"], 0)
+print("gebieden:", len(feats), "weggelaten:", sorted(set(dropped)))
 missing = sorted(known - {f["properties"]["c"] for f in feats})
 print("landen zonder vorm op de kaart (alleen via zoeken):", missing)
 
 tmp = tempfile.mkdtemp()
-slim = os.path.join(tmp, "regions.geojson")
+slim = os.path.join(tmp, "admin1.geojson")
 with open(slim, "w", encoding="utf8") as f:
     json.dump({"type": "FeatureCollection", "features": feats}, f)
 
-# Zelfde vereenvoudigde geometrie voor regio's en landen -> randen sluiten precies aan.
 cmd = [
-    NODE, MAPSHAPER, "-i", slim, "name=regions",
-    "-dissolve", "id", "copy-fields=c,n,z",
+    NODE, MAPSHAPER, "-i", slim, "name=admin1",
     "-simplify", "4%", "weighted", "keep-shapes",
     "-clean",
     "-dissolve", "c", "+", "name=countries",
     "-rename-fields", "id=c", "target=countries",
-    "-o", os.path.join(OUT, "world.topo.json"), "format=topojson", "quantization=100000", "target=countries",
-    "-filter", "z == 1", "target=regions",
-    "-filter-fields", "id,c,n", "target=regions",
-    "-o", os.path.join(OUT, "regions.topo.json"), "format=topojson", "quantization=100000", "target=regions",
+    "-filter", "c === 'GB'", "+", "name=gbparts", "target=admin1",
+    "-dissolve", "part", "target=gbparts",
+    "-rename-fields", "id=part", "target=gbparts",
+    "-o", os.path.join(OUT, "world.topo.json"), "format=topojson", "quantization=100000", "target=countries,gbparts",
 ]
 subprocess.run(cmd, check=True)
 
@@ -191,7 +137,8 @@ with open(os.path.join(SRC, "geonames", "cities15000.txt"), encoding="utf8") as 
         if cc not in known:
             continue
         cities[gid] = {"id": gid, "n": name, "e": "", "c": cc, "lat": lat, "lon": lon, "p": pop,
-                       "cap": 1 if code == "PPLC" else 0, "r": ""}
+                       "s": GB_PART_OF_ADMIN1.get(row[10], "") if cc == "GB" else "",
+                       "cap": 1 if code == "PPLC" else 0}
 
 # Nederlandse namen (Parijs, Lissabon, Keulen...) uit Natural Earth, gekoppeld op afstand
 def km(a, b):
@@ -219,23 +166,9 @@ for f in load("places_full_10m.geojson")["features"]:
         nl_named += 1
 print("steden:", len(cities), "met Nederlandse naam:", nl_named)
 
-# In welke regio ligt elke stad? (ruimtelijke koppeling met mapshaper)
-pts = os.path.join(tmp, "cities.geojson")
-with open(pts, "w", encoding="utf8") as f:
-    json.dump({"type": "FeatureCollection", "features": [
-        {"type": "Feature", "properties": {"gid": c["id"]}, "geometry": {"type": "Point", "coordinates": [c["lon"], c["lat"]]}}
-        for c in cities.values()]}, f)
-joined = os.path.join(tmp, "cities_joined.json")
-subprocess.run([NODE, MAPSHAPER, "-i", pts, "-join", slim, "fields=id,c", "-o", joined, "format=json"], check=True)
-with open(joined, encoding="utf8") as f:
-    for r in json.load(f):
-        c = cities[r["gid"]]
-        if r.get("id") and r.get("c") == c["c"] and not r["id"].endswith("._"):
-            c["r"] = r["id"]
-print("steden met regio:", sum(1 for c in cities.values() if c["r"]))
 
 cities = sorted(cities.values(), key=lambda c: -c["p"])
-cities = [[c["id"], c["n"], c["c"], round(c["lat"], 3), round(c["lon"], 3), c["p"], c["cap"], c["r"], c["e"]] for c in cities]
+cities = [[c["id"], c["n"], c["c"], round(c["lat"], 3), round(c["lon"], 3), c["p"], c["cap"], c["e"]] + ([c["s"]] if c["s"] else []) for c in cities]
 
 # ---------- vliegvelden: OurAirports (publiek domein) ----------
 airports = []
@@ -247,7 +180,8 @@ with open(os.path.join(SRC, "airports.csv"), encoding="utf8") as f:
         if not big and not (a["type"] == "medium_airport" and a["scheduled_service"] == "yes"):
             continue
         airports.append([a["iata_code"], a["name"], a["municipality"], a["iso_country"],
-                         round(float(a["latitude_deg"]), 3), round(float(a["longitude_deg"]), 3), 1 if big else 0])
+                         round(float(a["latitude_deg"]), 3), round(float(a["longitude_deg"]), 3), 1 if big else 0]
+                        + ([GB_PART_OF_ADMIN1.get(a["iso_region"][3:], "XE")] if a["iso_country"] == "GB" else []))
 airports.sort(key=lambda r: (-r[6], r[0]))
 print("vliegvelden:", len(airports), "groot:", sum(r[6] for r in airports))
 with open(os.path.join(OUT, "airports.json"), "w", encoding="utf8") as f:
