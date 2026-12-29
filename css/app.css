@@ -85,9 +85,9 @@ main { position: relative; overflow: clip; }
 }
 .map-counter b { color: var(--ink); font-family: 'Fraunces', Georgia, serif; font-size: 15px; }
 .map-hint {
-  position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 146px; transform: translateX(-50%); /* boven de +-knop */
   padding: 10px 16px; border-radius: 999px; background: var(--ink); color: var(--bg);
-  font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: var(--shadow);
+  font-size: 14px; font-weight: 600; width: max-content; max-width: calc(100% - 24px); text-align: center; box-shadow: var(--shadow);
   display: none; animation: bob 2.4s ease-in-out infinite;
 }
 .map-hint.show { display: block; }

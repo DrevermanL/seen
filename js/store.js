@@ -89,6 +89,12 @@ export function syncUK(on) {
     if (on && has('GB', k) && !UK.some(p => has(p, k))) { patchCountry('XE', { [k]: 1 }); changed = true; }
     if (!on && UK.some(p => has(p, k)) && !has('GB', k)) { patchCountry('GB', { [k]: 1 }); changed = true; }
   }
+  // notitie meenemen, anders is hij na het wisselen nergens meer te zien
+  const [from, to] = on ? ['GB', 'XE'] : ['XE', 'GB'];
+  if (has(from, 'note') && !has(to, 'note')) {
+    const { note } = c[from];
+    patchCountry(from, { note: '' }); patchCountry(to, { note }); changed = true;
+  }
   if (on && has('GB', 'h')) { patchCountry('GB', { h: 0, v: 1 }); patchCountry('XE', { h: 1 }); changed = true; }
   if (!on && UK.some(p => has(p, 'h'))) { for (const p of UK) if (has(p, 'h')) patchCountry(p, { h: 0, v: 1 }); patchCountry('GB', { h: 1 }); changed = true; }
   if (changed) save();
@@ -98,7 +104,10 @@ export function remapPlaces(key, countryOf) {
   let n = 0;
   for (const id of Object.keys(state[key])) {
     const cc = countryOf(id);
-    if (cc && cc !== state[key][id]) { state[key][id] = cc; n++; }
+    if (!cc || cc === state[key][id]) continue;
+    state[key][id] = cc; n++;
+    // een bezochte stad zet zijn land op bezocht (Edinburgh -> Schotland); een vliegveld niet
+    if (key === 'cities' && !isVisited(cc)) patchCountry(cc, { v: 1 });
   }
   if (n) emit({ type: key });
 }

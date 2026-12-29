@@ -5,7 +5,7 @@ import { MAP_THEMES } from './themes.js';
 import { D } from './data.js';
 import { unList } from './stats.js';
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.4.1';
 let installEvent = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -112,8 +112,9 @@ export function renderMore(root) {
       const ok = await dialog({ title: 'Back-up terugzetten?', body: 'Wat nu in de app staat wordt vervangen door de back-up.', ok: 'Terugzetten' });
       if (!ok) return;
       S.importData(text);
-      toast('Back-up teruggezet');
-      renderMore(root);
+      // opnieuw starten: dan wordt ook een oudere back-up omgezet (VK als 1 of 4 landen)
+      toast('Back-up teruggezet, even opnieuw starten…');
+      setTimeout(() => location.reload(), 700);
     } catch (err) {
       dialog({ title: 'Dat lukte niet', body: err.message || 'Het bestand is niet leesbaar.', cancel: null });
     }

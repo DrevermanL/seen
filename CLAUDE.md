@@ -8,8 +8,8 @@ uiterlijk en praat Nederlands. De opbouw van de code staat in README.md.
 ## Online
 - Live: https://drevermanl.github.io/seen/ — GitHub Pages vanuit branch **`main`**, map root.
   Pages kan gratis alleen vanuit een openbare repository, daarom is deze repository openbaar.
-- **Branch `in-ontwikkeling`** bevat versie 1.3.0 + 1.4.0, nog niet af en nog niet live (zie hieronder).
-  Wordt het live gezet, dan pas (na akkoord van de gebruiker) samenvoegen naar `main`.
+- **Branch `in-ontwikkeling`**: hier wordt verder gebouwd. Pas na akkoord van de gebruiker samenvoegen
+  naar `main`; dat zet het live.
 - Git-identiteit `DrevermanL <DrevermanL@users.noreply.github.com>`; GitHub-account **DrevermanL**.
 - **Verhoog `VERSION` in `sw.js` bij elke wijziging**, anders houden telefoons de oude versie.
   De updatemelding blijft 10 s staan, komt ook bij het opstarten als er een nieuwe service worker wacht,
@@ -42,13 +42,15 @@ uiterlijk en praat Nederlands. De opbouw van de code staat in README.md.
   verwijderd.
 
 ## Stand van zaken (29 dec 2026)
-Versie 1.4.0 staat in branch `in-ontwikkeling` en is lokaal getest, maar "nog niet af" volgens de
-gebruiker. `main` (live) is nog 1.2.0. Volgende stap: met de gebruiker doorlopen wat er nog moet
-gebeuren, daarna met akkoord live zetten en op de telefoon installeren via Chrome.
+Versie 1.4.1 is live (`main` en `in-ontwikkeling` zijn gelijk). 1.4.1: hint op de kaart staat boven de
++-knop; bij de overstap van het VK naar 4 landen gaan notities mee en zet een bezochte stad zijn deel op
+bezocht (Edinburgh -> Schotland); na het terugzetten van een back-up start de app opnieuw, zodat ook een
+oude back-up wordt omgezet. De gebruiker vindt de app nog niet af: samen doorlopen wat er nog bij moet.
 
 ## Lokaal testen
 `.claude/launch.json` start de testserver als "seen" (`py tools/serve.py 8771`, zonder cache; de service
-worker staat op localhost uit, tenzij `?sw=1`). Werkt `py` niet, pas `runtimeExecutable` dan aan naar het
+worker staat op localhost uit, tenzij `?sw=1`; de ingebouwde browser van Claude weigert service workers,
+test offline en updates dus in een losse Edge/Chrome). Werkt `py` niet, pas `runtimeExecutable` dan aan naar het
 pad van python.exe op deze laptop. Voor nieuwe kaartdata zijn downloads en Node + mapshaper nodig (zie
 de kop van `tools/build_data.py`); de gebouwde data staat al in `data/`, dus meestal is dat niet nodig.
 
